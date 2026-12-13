@@ -1,8 +1,10 @@
 import asyncio, hmac, json, os, urllib.request
+import logging
 from urllib.error import URLError
 
 from dotenv import load_dotenv
 from uagents import Agent, Context, Protocol
+from uagents.mailbox import register_in_agentverse
 from uagents_core.contrib.protocols.chat import (
     ChatAcknowledgement,
     ChatMessage,
@@ -10,8 +12,11 @@ from uagents_core.contrib.protocols.chat import (
     TextContent,
     chat_protocol_spec,
 )
+from uagents_core.registration import AgentverseConnectRequest, RegistrationRequest
 
 from .app.config import ENV_FILE
+
+LOCAL_API_URL = "http://127.0.0.1:8000"
 
 
 def track_shipmas_user(sender: str) -> None:
@@ -33,7 +38,7 @@ chat = Protocol(spec=chat_protocol_spec)
 
 
 def post_to_api(path: str, payload: dict) -> dict:
-    api_url = os.getenv("LUXPINE_API_URL", "").strip() or "http://localhost:8000"
+    api_url = os.getenv("LUXPINE_API_URL", "").strip() or LOCAL_API_URL
     request = urllib.request.Request(
         f"{api_url.rstrip('/')}/api/v1/stories{path}",
         data=json.dumps(payload).encode("utf-8"),
@@ -78,15 +83,54 @@ async def handle_acknowledgement(ctx: Context, sender: str, msg: ChatAcknowledge
     pass
 
 
-def build_agent(seed: str) -> Agent:
-    agent = Agent(name="LuxPine", seed=seed, port=8001, mailbox=True, publish_agent_details=True)
+def build_agent(seed: str | None = None) -> Agent:
+    agent = Agent(
+        name="LuxPine",
+        seed=seed,
+        port=8001,
+        mailbox=True,
+        enable_agent_inspector=True,
+        log_level=logging.INFO,
+        publish_agent_details=True,
+    )
     agent.include(chat, publish_manifest=True)
+
+    @agent.on_event("startup")
+    async def connect_mailbox(ctx: Context) -> None:
+        api_key = os.getenv("AGENTVERSE_API_KEY", "").strip()
+        if not api_key:
+            ctx.logger.info("Conectá el Mailbox desde el Agent Inspector.")
+            return
+
+        info = agent.info
+        endpoint = agent.agentverse.mailbox_endpoint
+        request = AgentverseConnectRequest(user_token=api_key, agent_type="mailbox", endpoint=endpoint)
+        details = RegistrationRequest(
+            address=info.address,
+            name=agent.name,
+            url=endpoint,
+            agent_type="mailbox",
+            endpoints=info.endpoints,
+            protocols=info.protocols,
+            metadata=info.metadata,
+        )
+        try:
+            result = await asyncio.wait_for(
+                register_in_agentverse(request, ctx.agent.identity, info.prefix, agent.agentverse, details),
+                timeout=15,
+            )
+        except Exception:
+            ctx.logger.warning("No se pudo registrar el Mailbox con la clave. Revisá Agentverse o usá el Inspector.")
+            return
+        if result.success:
+            ctx.logger.info("Mailbox registrado en Agentverse.")
+        else:
+            ctx.logger.warning("Agentverse rechazó el registro del Mailbox. Revisá la clave o usá el Inspector.")
+
     return agent
 
 
 if __name__ == "__main__":
     load_dotenv(ENV_FILE)
-    seed = os.getenv("LUXPINE_AGENT_SEED", "").strip()
-    if not seed:
-        raise SystemExit("Configurá LUXPINE_AGENT_SEED en el entorno del agente.")
+    seed = os.getenv("LUXPINE_AGENT_SEED", "").strip() or None
     build_agent(seed).run()

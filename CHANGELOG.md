@@ -14,6 +14,10 @@ Todos los cambios notables de **LuxPine** se documentan en este archivo siguiend
 - Agente Fetch.ai con protocolo de chat de ASI:One y telemetría de Merry Shipmas. Los mensajes de chat generan y guardan cuentos mediante la API.
 - Plantilla de variables de entorno sin valores y pasos para ejecutar la API, cargar el seed y arrancar el agente localmente.
 
+### Changed
+- El agente intenta registrar el Mailbox de Agentverse al arrancar, muestra la URL del Agent Inspector y apunta a `http://127.0.0.1:8000` por defecto. uAgents conserva una identidad local cuando no se configura una semilla.
+
 ### Verification
 - API y seed verificados contra PostgreSQL local. La segunda ejecución del seed agregó cero cuentos.
-- Protocolo de chat, telemetría y respuesta de Nebius verificados con servicios simulados. Pendiente validar el flujo real en ASI:One y Nebius.
+- Validación en vivo reportada por el responsable del proyecto en la [Issue #6](https://github.com/benitezmauricio/LuxPine/issues/6): el agente respondió desde ASI:One a través de Agentverse, guardó el cuento en PostgreSQL y se confirmó la telemetría de Merry Shipmas.
+- La prueba en vivo usó el modo fallback. Sigue pendiente verificar la generación con el servicio de Nebius Token Factory.
