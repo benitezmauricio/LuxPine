@@ -151,13 +151,24 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env.example
 .envrc
-.venv
+.venv/
 env/
 venv/
 ENV/
 env.bak/
 venv.bak/
+
+# Local agent credentials and temporary files
+private_keys.json
+*.tmp
+*.temp
+*.swp
+*~
+tmp/
+temp/
 
 # Conda environments
 conda-meta/
