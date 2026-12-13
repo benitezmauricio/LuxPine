@@ -1,0 +1,72 @@
+import logging
+
+from openai import OpenAI, OpenAIError
+from pydantic import ValidationError
+
+from .config import DEFAULT_NEBIUS_MODEL, get_settings
+from .schemas import SceneDraft, StoryDraft, StorySuggestion, StorySuggestionRequest
+
+logger = logging.getLogger(__name__)
+NEBIUS_BASE_URL = "https://api.studio.nebius.com/v1/"
+
+
+def demo_story(request: StorySuggestionRequest) -> StoryDraft:
+    idea = request.idea[:240]
+    if request.mode == "twist":
+        title = "La campana que guardaba una estrella"
+        discovery = "La campana del pueblo sonó y una estrella diminuta salió a pedir ayuda."
+        ending = "Los vecinos colgaron faroles en el camino y la estrella encontró su lugar en el cielo."
+    else:
+        title = "El farol del último pesebre"
+        discovery = "Un farol apagado se encendió al escuchar una canción que nadie recordaba."
+        ending = "Los vecinos completaron la canción y su luz guio a las familias hasta la plaza."
+    return StoryDraft(
+        title=title,
+        ornament_color="#F3B65A",
+        theme="amistad",
+        weather="nevada suave",
+        palette=["#192841", "#F3B65A", "#F5F0E3"],
+        character="una niña que recoge faroles",
+        scenes=[
+            SceneDraft(
+                narrative_text=f"Todo empezó con esta idea: {idea}. En vísperas de Navidad una niña salió a recorrer la plaza.",
+                visual_cue="Plaza nevada con un farol dorado",
+                mood="curiosidad",
+            ),
+            SceneDraft(narrative_text=discovery, visual_cue="Campanario iluminado", mood="asombro"),
+            SceneDraft(narrative_text=ending, visual_cue="Vecinos reunidos bajo las estrellas", mood="alegría"),
+        ],
+    )
+
+
+def suggest_story(request: StorySuggestionRequest) -> StorySuggestion:
+    settings = get_settings()
+    key = settings.nebius_api_key.get_secret_value().strip() if settings.nebius_api_key else ""
+    if key:
+        try:
+            with OpenAI(base_url=NEBIUS_BASE_URL, api_key=key, timeout=20, max_retries=1) as client:
+                completion = client.chat.completions.create(
+                    model=settings.nebius_model.strip() or DEFAULT_NEBIUS_MODEL,
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": (
+                                "Escribís cuentos navideños en español, aptos para familias. "
+                                "Devolvé solo JSON válido con title, ornament_color, theme, weather, "
+                                "palette (lista de colores hex), character y scenes (exactamente tres "
+                                "objetos con narrative_text, visual_cue y mood). En modo twist, "
+                                "proponé un giro sorpresivo; en modo complete, cerrá el cuento."
+                            ),
+                        },
+                        {"role": "user", "content": request.model_dump_json()},
+                    ],
+                    response_format={"type": "json_object"},
+                    max_tokens=1000,
+                )
+            content = completion.choices[0].message.content if completion.choices else None
+            draft = StoryDraft.model_validate_json(content or "")
+            return StorySuggestion(**draft.model_dump(), generation_mode="nebius")
+        except (OpenAIError, ValidationError):
+            logger.warning("Nebius no entregó un cuento válido. Se usará el modo demo.")
+
+    return StorySuggestion(**demo_story(request).model_dump(), generation_mode="demo")
