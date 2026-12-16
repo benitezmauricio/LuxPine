@@ -155,7 +155,7 @@ Puerto local del backend: `8000`. CORS configurado para el origen de Lovable y `
 | `NEBIUS_MODEL` | Backend `.env` | Modelo elegido en Nebius (ej. `meta-llama/Meta-Llama-3.1-8B-Instruct`) |
 | `AGENTVERSE_API_KEY` | Backend `.env` | Clave para registrar el agente en Agentverse (opcional en local) |
 | `ALLOWED_ORIGINS` | Backend `.env` | URL de Lovable / Vercel y localhost para CORS |
-| `VITE_API_BASE_URL` | Frontend (Lovable) | URL pública del backend FastAPI (nunca secretos) |
+| `VITE_API_URL` | Frontend | URL pública del backend FastAPI (nunca secretos) |
 
 ## 12. Pruebas de aceptación (Definición de Terminado)
 - **Backend + DB:** `/api/v1/health` responde `200 OK` con PostgreSQL conectado; `seed.py` carga 3 cuentos sin duplicarlos al re-ejecutarse.

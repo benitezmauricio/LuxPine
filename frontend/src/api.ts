@@ -3,7 +3,7 @@ import { audienceNames } from './stories'
 
 const API_KEY = 'luxpine:api-url'
 const LOCAL_API = 'http://localhost:8000'
-const configuredApi = import.meta.env.VITE_API_URL?.trim() || import.meta.env.VITE_API_BASE_URL?.trim()
+const configuredApi = import.meta.env.VITE_API_URL?.trim()
 export const canChangeApi = !configuredApi
 
 export function stored<T>(key: string, fallback: T): T {
