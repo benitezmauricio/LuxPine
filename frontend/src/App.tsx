@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ChevronDown, CircleAlert, LoaderCircle, Plus, Snowflake, Sparkles, TreePine } from 'lucide-react'
-import { createStory, initialApi, listStories, loadAudiences, readStory, saveApi, saveAudiences } from './api'
-import { addDemoStory, demoStories } from './demo'
+import { canChangeApi, createStory, initialApi, listStories, loadAudiences, readStory, saveApi, saveAudiences } from './api'
 import { ConnectionDialog, CreateDialog, StoryDialog, orbTransitionMs } from './Dialogs'
 import { MusicToggle } from './MusicToggle'
 import { audienceNames } from './stories'
@@ -10,12 +9,12 @@ import type { Audience, AudienceFilter, Story, StoryInput, Summary } from './sto
 import { focusSphere, ornamentsPerPage, WinterScene } from './WinterScene'
 import type { OrbFocus } from './WinterScene'
 
-type Status = 'checking' | 'live' | 'demo'
+type Status = 'checking' | 'live' | 'unavailable'
 type Overlay = 'connection' | 'create' | 'reader'
 
 const filters: AudienceFilter[] = ['todas', 'infantil', 'grandes']
 const statusLabels: Record<Status, string> = {
-  checking: 'Conectando…', live: 'Conectado a API', demo: 'Modo Demo',
+  checking: 'Conectando…', live: 'Conectado a API', unavailable: 'Sin conexión',
 }
 
 function setStoryLink(id: string | null) {
@@ -30,7 +29,6 @@ export function App() {
   const [retry, setRetry] = useState(0)
   const [status, setStatus] = useState<Status>('checking')
   const [apiStories, setApiStories] = useState<Summary[]>([])
-  const [demo, setDemo] = useState(demoStories)
   const [audiences, setAudiences] = useState(() => loadAudiences(base))
   const [filter, setFilter] = useState<AudienceFilter>('todas')
   const [page, setPage] = useState(0)
@@ -52,7 +50,7 @@ export function App() {
       setApiStories(items)
       setStatus('live')
     }).catch(() => {
-      if (!controller.signal.aborted) setStatus('demo')
+      if (!controller.signal.aborted) setStatus('unavailable')
     })
     return () => controller.abort()
   }, [base, retry])
@@ -63,9 +61,9 @@ export function App() {
     window.clearTimeout(closeTimer.current)
   }, [])
 
-  const all: Summary[] = status === 'live' ? apiStories : status === 'demo' ? demo : []
+  const all = status === 'live' ? apiStories : []
   function audienceOf(id: string): Audience {
-    return (status === 'demo' ? demo.find((story) => story.id === id)?.audience : audiences[id]) ?? 'infantil'
+    return audiences[id] ?? 'infantil'
   }
   const filtered = filter === 'todas' ? all : all.filter((story) => audienceOf(story.id) === filter)
   const pageCount = Math.max(1, Math.ceil(filtered.length / ornamentsPerPage))
@@ -76,11 +74,15 @@ export function App() {
     saveApi(address)
     setBase(address)
     setAudiences(loadAudiences(address))
-    setStatus('checking')
-    setRetry((value) => value + 1)
+    retryConnection()
     setPage(0)
-    setNotice('')
     setOverlay(null)
+  }
+
+  function retryConnection() {
+    setStatus('checking')
+    setNotice('')
+    setRetry((value) => value + 1)
   }
 
   async function openStory(summary: Summary, point: OrbFocus) {
@@ -92,8 +94,7 @@ export function App() {
     setFocus(point)
     setOverlay('reader')
     try {
-      const story = status === 'demo' ? demo.find((item) => item.id === summary.id) : await readStory(base, summary.id, controller.signal)
-      if (!story) throw new Error('No encontramos el cuento.')
+      const story = await readStory(base, summary.id, controller.signal)
       if (controller.signal.aborted) return
       setStoryLink(story.id)
       setReader({ story, audience: audienceOf(story.id) })
@@ -101,7 +102,7 @@ export function App() {
       if (!controller.signal.aborted) {
         closeReader()
         setNotice('No pudimos abrir este cuento. Verificá la conexión o probá otra esfera.')
-        if (status === 'live') setRetry((value) => value + 1)
+        setRetry((value) => value + 1)
       }
     } finally {
       if (readerRequest.current === controller) readerRequest.current = null
@@ -110,7 +111,7 @@ export function App() {
 
   useEffect(() => {
     const id = requestedStory.current
-    if (!id || status === 'checking') return
+    if (!id || status !== 'live') return
     requestedStory.current = null
     const story = all.find((item) => item.id === id)
     if (story) {
@@ -154,22 +155,16 @@ export function App() {
   }
 
   async function addStory(input: StoryInput) {
+    if (status !== 'live') throw new Error('La API no está disponible.')
     const controller = new AbortController()
     writerRequest.current = controller
     try {
-      let story: Story
-      if (status === 'live') {
-        story = await createStory(base, input, controller.signal)
-        const updated = { ...audiences, [story.id]: input.audience }
-        setAudiences(updated)
-        saveAudiences(base, updated)
-        setApiStories((current) => [...current, story].sort((first, second) => first.tree_slot - second.tree_slot))
-      } else {
-        const sample = addDemoStory(input, demo)
-        story = sample
-        setDemo((current) => [...current, sample])
-      }
+      const story = await createStory(base, input, controller.signal)
       if (controller.signal.aborted) return
+      const updated = { ...audiences, [story.id]: input.audience }
+      setAudiences(updated)
+      saveAudiences(base, updated)
+      setApiStories((current) => [...current, story].sort((first, second) => first.tree_slot - second.tree_slot))
       setFilter('todas')
       setPage(Math.floor(all.filter((item) => item.tree_slot < story.tree_slot).length / ornamentsPerPage))
       setStoryLink(story.id)
@@ -178,12 +173,14 @@ export function App() {
       setReader({ story, audience: input.audience })
       setOverlay('reader')
     } catch (error) {
-      if (status === 'live' && !controller.signal.aborted) setRetry((value) => value + 1)
+      if (!controller.signal.aborted) setRetry((value) => value + 1)
       throw error
     } finally {
       if (writerRequest.current === controller) writerRequest.current = null
     }
   }
+
+  const connectionStatus = <><span className={'connection-dot ' + status} aria-hidden="true" />{statusLabels[status]}</>
 
   return (
     <div className="app-shell">
@@ -194,12 +191,12 @@ export function App() {
             <strong>LuxPine</strong>
           </a>
           <div className="header-actions">
-            <button type="button" className="connection-button" onClick={() => showOverlay('connection')} title="Cambiar la URL de la API">
-              <span className={'connection-dot ' + status} aria-hidden="true" />
-              {statusLabels[status]}
-              <ChevronDown size={13} aria-hidden="true" />
-            </button>
-            <button type="button" id="create-ornament" className="button-gold create-button" disabled={status === 'checking'} onClick={() => showOverlay('create')}>
+            {canChangeApi ? (
+              <button type="button" className="connection-button" onClick={() => showOverlay('connection')} title="Cambiar la URL de la API">
+                {connectionStatus}<ChevronDown size={13} aria-hidden="true" />
+              </button>
+            ) : <span className="connection-button connection-status">{connectionStatus}</span>}
+            <button type="button" id="create-ornament" className="button-gold create-button" disabled={status !== 'live'} onClick={() => showOverlay('create')}>
               <Plus size={19} strokeWidth={2} aria-hidden="true" /><span>Crear nueva esfera</span>
             </button>
           </div>
@@ -218,19 +215,31 @@ export function App() {
 
       <main aria-label="El pino de los cuentos">
         <WinterScene stories={visible} focus={focus} zoomed={overlay === 'reader' && !closing} onSelect={(story, point) => void openStory(story, point)}
-          page={currentPage} pageCount={pageCount} onPage={setPage} loading={status === 'checking'} />
-        <div className="experience-meta">
-          <p role="status">
-            {status === 'checking' ? <LoaderCircle size={14} className="spin" /> : <Snowflake size={15} />}
-            {status === 'checking' ? 'Buscando cuentos' : filtered.length + (filtered.length === 1 ? ' esfera en el pino' : ' esferas en el pino')}
-          </p>
-        </div>
+          page={currentPage} pageCount={pageCount} onPage={setPage}>
+          {status === 'checking' && (
+            <p className="empty-scene" role="status"><LoaderCircle className="spin" size={17} aria-hidden="true" /> Cargando cuentos…</p>
+          )}
+          {status === 'unavailable' && (
+            <div className="empty-scene">
+              <p role="alert">No pudimos cargar los cuentos.</p>
+              <button type="button" className="button-muted" onClick={retryConnection}>Reintentar</button>
+            </div>
+          )}
+          {status === 'live' && !visible.length && (
+            <p className="empty-scene" role="status">{all.length ? 'Todavía no hay cuentos para este público.' : 'Todavía no hay cuentos en el pino.'}</p>
+          )}
+        </WinterScene>
+        {status === 'live' && visible.length > 0 && (
+          <div className="experience-meta">
+            <p role="status"><Snowflake size={15} aria-hidden="true" /> {filtered.length} {filtered.length === 1 ? 'esfera en el pino' : 'esferas en el pino'}</p>
+          </div>
+        )}
         {notice && <p className="notice" role="alert"><CircleAlert size={17} />{notice}</p>}
       </main>
 
       <MusicToggle />
       {overlay === 'connection' && <ConnectionDialog base={base} onSave={connect} onClose={() => setOverlay(null)} />}
-      {overlay === 'create' && <CreateDialog local={status === 'demo'} onCreate={addStory} onClose={() => setOverlay(null)} />}
+      {overlay === 'create' && <CreateDialog onCreate={addStory} onClose={() => setOverlay(null)} />}
       {overlay === 'reader' && focus && <StoryDialog reader={reader} focus={focus} closing={closing} onClose={closeReader} />}
     </div>
   )

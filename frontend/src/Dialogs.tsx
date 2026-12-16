@@ -45,7 +45,7 @@ export function ConnectionDialog({ base, onSave, onClose }: { base: string; onSa
     <Dialog title="Conexión con la API" onClose={onClose}>
       <div className="dialog-emblem"><Plug size={22} /></div>
       <h2>Conexión con la API</h2>
-      <p className="dialog-intro">Elegí dónde se guardan las esferas. Si la API no responde, podés seguir en modo demo.</p>
+      <p className="dialog-intro">Ingresá la dirección de la API que carga y guarda los cuentos.</p>
       <form onSubmit={submit} className="dialog-form">
         <label htmlFor="address">URL base del backend</label>
         <input id="address" value={address} type="url" required autoFocus placeholder="http://localhost:8000"
@@ -57,7 +57,7 @@ export function ConnectionDialog({ base, onSave, onClose }: { base: string; onSa
   )
 }
 
-export function CreateDialog({ local, onCreate, onClose }: { local: boolean; onCreate: (input: StoryInput) => Promise<void>; onClose: () => void }) {
+export function CreateDialog({ onCreate, onClose }: { onCreate: (input: StoryInput) => Promise<void>; onClose: () => void }) {
   const [title, setTitle] = useState('')
   const [idea, setIdea] = useState('')
   const [tone, setTone] = useState<Tone>('Mágico')
@@ -82,7 +82,7 @@ export function CreateDialog({ local, onCreate, onClose }: { local: boolean; onC
     <Dialog title="Crear nueva esfera" onClose={onClose} locked={pending} className="create-dialog">
       <div className="dialog-emblem"><Sparkles size={22} /></div>
       <h2>Crear nueva esfera</h2>
-      <p className="dialog-intro">{local ? 'La esfera se guarda en este navegador en modo demo.' : 'Compartí una idea y convertíla en un cuento para el pino.'}</p>
+      <p className="dialog-intro">Compartí una idea y convertíla en un cuento para el pino.</p>
       <form onSubmit={(event) => void submit(event)} className="dialog-form">
         <label htmlFor="story-title">Título <span>(opcional)</span></label>
         <input id="story-title" value={title} maxLength={100} placeholder="La estrella de la plaza" autoFocus

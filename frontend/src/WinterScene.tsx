@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Snowflake } from 'lucide-react'
 import type { Summary } from './stories'
 import { displayStoryText } from './stories'
@@ -98,10 +98,10 @@ interface SceneProps {
   page: number
   pageCount: number
   onPage: (page: number) => void
-  loading: boolean
+  children?: ReactNode
 }
 
-export function WinterScene({ stories, focus, zoomed, onSelect, page, pageCount, onPage, loading }: SceneProps) {
+export function WinterScene({ stories, focus, zoomed, onSelect, page, pageCount, onPage, children }: SceneProps) {
   return (
     <section className="winter-frame" aria-label="Árbol de Navidad">
       <div className="winter-window">
@@ -150,9 +150,7 @@ export function WinterScene({ stories, focus, zoomed, onSelect, page, pageCount,
             </div>
           </div>
         </div>
-        {stories.length === 0 && (
-          <p className="empty-scene" role="status">{loading ? 'Buscando esferas…' : 'Todavía no hay cuentos para este público.'}</p>
-        )}
+        {children}
         {pageCount > 1 && (
           <nav className="scene-pagination" aria-label="Páginas de esferas">
             <button className="icon-button" disabled={page === 0} onClick={() => onPage(page - 1)} aria-label="Página anterior"><ArrowLeft size={16} /></button>

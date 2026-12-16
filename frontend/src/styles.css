@@ -42,7 +42,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .brand-icon svg:last-child { position: absolute; top: calc(5 * var(--hud-unit)); right: calc(3 * var(--hud-unit)); width: calc(11 * var(--hud-unit)); color: #f0c285; }
 .brand strong { font: 700 max(14px, calc(22 * var(--hud-unit)))/1.05 var(--serif); letter-spacing: -.04em; }
 .header-actions { display: flex; align-items: center; gap: calc(8 * var(--hud-unit)); }
-.header-actions button { min-height: max(32px, calc(40 * var(--hud-unit))); padding-inline: calc(12 * var(--hud-unit)); gap: calc(7 * var(--hud-unit)); font-size: max(10.5px, calc(13 * var(--hud-unit))); }
+.header-actions :is(button, .connection-status) { min-height: max(32px, calc(40 * var(--hud-unit))); padding-inline: calc(12 * var(--hud-unit)); gap: calc(7 * var(--hud-unit)); font-size: max(10.5px, calc(13 * var(--hud-unit))); }
 .header-actions svg { width: calc(15 * var(--hud-unit)); flex: none; }
 .header-actions .connection-button svg { width: calc(12 * var(--hud-unit)); }
 .connection-button, .button-gold, .button-muted, .icon-button {
@@ -50,10 +50,10 @@ button { -webkit-tap-highlight-color: transparent; }
   font-size: .84rem; font-weight: 650; line-height: 1.15; transition: background .2s, border-color .2s, color .2s, box-shadow .2s;
 }
 .connection-button { color: #dbe8e1; background: #172a469e; backdrop-filter: blur(14px); border: 1px solid #e9f3ff42; padding: 0 12px; white-space: nowrap; }
-.connection-button:hover { background: #263b37; border-color: #9fc8b65c; }
+button.connection-button:hover { background: #263b37; border-color: #9fc8b65c; }
 .connection-button svg { color: #aab9b1; }
 .connection-dot { width: 7px; height: 7px; border-radius: 50%; background: #c3bba6; flex: none; }
-.connection-dot.demo { background: #efbd6c; box-shadow: 0 0 9px #efbd6c54; }
+.connection-dot.unavailable { background: #efbd6c; box-shadow: 0 0 9px #efbd6c54; }
 .connection-dot.live { background: #77d4a6; box-shadow: 0 0 9px #77d4a659; }
 .button-gold { padding: 0 15px; border: 1px solid #f5d49b; color: #292015; background: #efc783; box-shadow: 0 3px 10px #edbc6d20; white-space: nowrap; }
 .button-gold:hover:not(:disabled) { background: #f9d69b; box-shadow: 0 4px 15px #edbc6d40; }
@@ -182,7 +182,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .sign-plate strong { display: block; margin-top: .23cqh; text-shadow: 0 2px 2px #321e18; font: 700 2.16cqh/1.05 var(--serif); white-space: nowrap; }
 .sign-plate strong span, .sign-plate small { font-size: .72em; }
 .countdown-sign.is-christmas .sign-plate strong { font-size: 1.7cqh; white-space: normal; }
-.empty-scene { position: absolute; z-index: 5; top: 66%; left: 50%; transform: translate(-50%,-50%); width: max-content; max-width: 87%; padding: 10px 15px; border-radius: 8px; border: 1px solid #e1b37760; background: #152021ee; color: #f9dfb5; font-size: .84rem; text-align: center; }
+.empty-scene { position: absolute; z-index: 5; top: 66%; left: 50%; transform: translate(-50%,-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; width: max-content; max-width: 87%; padding: 10px 15px; border-radius: 8px; border: 1px solid #e1b37760; background: #152021ee; color: #f9dfb5; font-size: .84rem; text-align: center; }
+.empty-scene .button-muted { min-height: 32px; }
 .scene-pagination { position: absolute; z-index: 6; left: 50%; bottom: 11px; display: flex; align-items: center; gap: 8px; transform: translateX(-50%); border-radius: 10px; padding: 4px 6px; background: #121f22e8; font-size: .76rem; white-space: nowrap; }
 .scene-pagination .icon-button { min-height: 32px; padding: 0 7px; }
 .experience-meta { position: fixed; left: 17px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 10; pointer-events: none; color: #ebf4ff; font-size: .75rem; }
@@ -289,7 +290,7 @@ button { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 430px) {
   .app-shell { --music-bottom: max(8px, env(safe-area-inset-bottom)); }
   .header-inner { padding-inline: 9px; }
-  .header-actions button { min-height: 35px; padding-inline: 6px; }
+  .header-actions :is(button, .connection-status) { min-height: 35px; padding-inline: 6px; }
   .connection-dot { width: 5px; height: 5px; }
   .reader-sheet { max-height: 76%; }
   .reader-nav { gap: 3px; }

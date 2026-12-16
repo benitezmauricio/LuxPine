@@ -6,7 +6,7 @@
 
 LuxPine es un agente conversacional navideño que transforma ideas familiares en cuentos cortos con tres escenas ilustradas en 2D. Cada cuento guardado se convierte en una esfera luminosa interactiva en un pino compartido. Podés crear historias desde la web o conversar con el agente en ASI:One.
 
-El backend genera borradores con **Nebius Token Factory** y ofrece un modo demo integrado cuando falta la clave del proveedor. Si el frontend queda sin acceso a la API, ofrece cinco cuentos de muestra y guarda las esferas de prueba en el navegador.
+El backend genera borradores con **Nebius Token Factory** y usa el generador local integrado cuando falta la clave del proveedor. Las esferas se cargan desde la API. Mientras responde, el pino muestra un estado de carga; si falla la conexión, permite reintentar.
 
 ## Estructura del monorepo
 
@@ -131,7 +131,7 @@ npm.cmd --prefix frontend ci
 npm.cmd --prefix frontend run dev
 ```
 
-Abrí [http://localhost:5173](http://localhost:5173). Vite usa `http://localhost:8000` como URL predeterminada para la API. Podés cambiarla desde el indicador de conexión o definir `VITE_API_URL` en la terminal de Vite antes de arrancarlo. Esta variable contiene una URL pública del backend.
+Abrí [http://localhost:5173](http://localhost:5173). Definí `VITE_API_URL` antes de arrancar Vite para fijar la URL de la API. Si no está configurada, el frontend local usa `http://localhost:8000` por defecto y permite cambiarlo desde el indicador de conexión.
 
 ## Agente Fetch.ai / ASI:One
 

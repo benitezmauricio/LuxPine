@@ -2,7 +2,9 @@ import type { Audience, Draft, Story, StoryInput, Summary } from './stories'
 import { audienceNames } from './stories'
 
 const API_KEY = 'luxpine:api-url'
-const API_DEFAULT = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+const LOCAL_API = 'http://localhost:8000'
+const configuredApi = import.meta.env.VITE_API_URL?.trim() || import.meta.env.VITE_API_BASE_URL?.trim()
+export const canChangeApi = !configuredApi
 
 export function stored<T>(key: string, fallback: T): T {
   try {
@@ -30,10 +32,11 @@ export function apiAddress(address: string): string {
 }
 
 export function initialApi(): string {
+  if (configuredApi) return configuredApi.replace(/\/+$/, '')
   try {
-    return apiAddress(stored(API_KEY, API_DEFAULT))
+    return apiAddress(stored(API_KEY, LOCAL_API))
   } catch {
-    return 'http://localhost:8000'
+    return LOCAL_API
   }
 }
 
@@ -50,7 +53,7 @@ export function saveAudiences(base: string, audiences: Record<string, Audience>)
 }
 
 async function request<T>(base: string, path: string, signal: AbortSignal, body?: object, timeout = 4500): Promise<T> {
-  const response = await fetch(base + '/api/v1/stories' + path, {
+  const response = await fetch(apiAddress(base) + '/api/v1/stories' + path, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
     ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
   })
@@ -59,7 +62,7 @@ async function request<T>(base: string, path: string, signal: AbortSignal, body?
 }
 
 export async function listStories(base: string, signal: AbortSignal): Promise<Summary[]> {
-  const result = await request<Summary[]>(base, '', signal)
+  const result = await request<Summary[]>(base, '', signal, undefined, 75_000)
   if (!Array.isArray(result)) throw new Error('La API no devolvió una lista de cuentos.')
   return result
 }
