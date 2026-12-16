@@ -170,6 +170,10 @@ private_keys.json
 tmp/
 temp/
 
+# LuxPine frontend
+frontend/node_modules/
+frontend/dist/
+
 # Conda environments
 conda-meta/
 
