@@ -135,12 +135,12 @@ Abrí [http://localhost:5173](http://localhost:5173). Vite usa `http://localhost
 
 ## Agente Fetch.ai / ASI:One
 
-1. En `main`, definí una `LUXPINE_AGENT_SEED` privada y estable en el `.env` para conservar la dirección del agente. En `feat/backend-setup`, la semilla es opcional. Si la dejás vacía, uAgents guarda y reutiliza la identidad local en `private_keys.json`, excluido de Git.
+1. Definí una `LUXPINE_AGENT_SEED` privada y estable para conservar la dirección del agente. En local podés dejarla vacía. En ese caso, uAgents guarda y reutiliza la identidad en `private_keys.json`, excluido de Git.
 2. Arrancá la API y el agente. Copiá de la consola el enlace del **Agent Inspector** y la dirección pública del agente (`agent1…`).
-3. En `feat/backend-setup`, el agente intenta registrar el Mailbox al arrancar si configurás `AGENTVERSE_API_KEY`. Para conectarlo manualmente, abrí el Inspector con tu sesión de Agentverse y seleccioná **Connect → Mailbox**. Este es el paso de conexión en `main`.
+3. El agente intenta registrar el Mailbox al arrancar si configurás `AGENTVERSE_API_KEY`. Para conectarlo manualmente en local, abrí el Inspector con tu sesión de Agentverse y seleccioná **Connect → Mailbox**.
 4. Entrá a [ASI:One](https://asi1.ai/), abrí el chat y buscá tu agente en **Agents** por su nombre o handle. Mandale una idea, por ejemplo «Un zorrito busca una estrella que cayó en la plaza». El agente genera y guarda el cuento mediante la API. Si configuraste `LUXPINE_PUBLIC_URL` con el origen del frontend, devuelve un enlace directo a la esfera.
 5. Confirmá que el cuento aparezca en `GET /api/v1/stories` con origen `ASI_ONE`. Si configuraste `MS_INGEST_KEY`, podés comprobar la recepción de telemetría en el panel de Merry Shipmas.
 
-El flujo completo se validó en vivo con el generador local integrado. El agente respondió desde ASI:One, el cuento quedó guardado en PostgreSQL y se confirmó la recepción de la telemetría de Merry Shipmas. El soporte para Nebius Token Factory se habilita configurando `NEBIUS_API_KEY`. [Validación en la Issue #6](https://github.com/benitezmauricio/LuxPine/issues/6)
+El flujo completo se validó en vivo con el generador local integrado. El agente respondió desde ASI:One, el cuento quedó guardado en PostgreSQL y se confirmó la recepción de la telemetría de Merry Shipmas. El soporte para Nebius Token Factory se habilita configurando `NEBIUS_API_KEY`.
 
 [Guía oficial de Fetch.ai para el protocolo de chat y el Mailbox](https://innovationlab.fetch.ai/resources/docs/examples/chat-protocol/asi-compatible-uagents) · [Licencia MIT](LICENSE)
