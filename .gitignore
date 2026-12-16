@@ -171,6 +171,7 @@ tmp/
 temp/
 
 # LuxPine frontend
+frontend/.vite/
 frontend/node_modules/
 frontend/dist/
 
