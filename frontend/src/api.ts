@@ -1,0 +1,86 @@
+import type { Audience, Draft, Story, StoryInput, Summary } from './stories'
+import { audienceNames } from './stories'
+
+const API_KEY = 'luxpine:api-url'
+const API_DEFAULT = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+
+export function stored<T>(key: string, fallback: T): T {
+  try {
+    const value = localStorage.getItem(key)
+    return value === null ? fallback : JSON.parse(value) as T
+  } catch {
+    return fallback
+  }
+}
+
+export function persist<T>(key: string, value: T) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Browsers can disable storage. The current session can still use the app.
+  }
+}
+
+export function apiAddress(address: string): string {
+  const url = new URL(address.trim())
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+    throw new Error('Ingresá una URL HTTP o HTTPS sin credenciales ni parámetros.')
+  }
+  return url.href.replace(/\/+$/, '')
+}
+
+export function initialApi(): string {
+  try {
+    return apiAddress(stored(API_KEY, API_DEFAULT))
+  } catch {
+    return 'http://localhost:8000'
+  }
+}
+
+export function saveApi(address: string) {
+  persist(API_KEY, address)
+}
+
+export function loadAudiences(base: string) {
+  return stored<Record<string, Audience>>('luxpine:audiences:' + base, {})
+}
+
+export function saveAudiences(base: string, audiences: Record<string, Audience>) {
+  persist('luxpine:audiences:' + base, audiences)
+}
+
+async function request<T>(base: string, path: string, signal: AbortSignal, body?: object, timeout = 4500): Promise<T> {
+  const response = await fetch(base + '/api/v1/stories' + path, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
+    ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+  })
+  if (!response.ok) throw new Error('La API respondió con un error (' + response.status + ').')
+  return response.json() as Promise<T>
+}
+
+export async function listStories(base: string, signal: AbortSignal): Promise<Summary[]> {
+  const result = await request<Summary[]>(base, '', signal)
+  if (!Array.isArray(result)) throw new Error('La API no devolvió una lista de cuentos.')
+  return result
+}
+
+export function readStory(base: string, id: string, signal: AbortSignal): Promise<Story> {
+  return request(base, '/' + encodeURIComponent(id), signal)
+}
+
+export async function createStory(base: string, input: StoryInput, signal: AbortSignal): Promise<Story> {
+  const idea = [input.title && 'Título sugerido: ' + input.title, 'Tono: ' + input.tone, 'Público: ' + audienceNames[input.audience], input.idea]
+    .filter(Boolean).join('. ')
+  const draft = await request<Draft>(base, '/suggest', signal, { idea, mode: 'complete' }, 50000)
+  return request(base, '', signal, {
+    title: input.title || draft.title,
+    ornament_color: draft.ornament_color,
+    theme: draft.theme,
+    weather: draft.weather,
+    palette: draft.palette,
+    character: draft.character,
+    scenes: draft.scenes,
+    prompt_seed: input.idea,
+    source: 'WEB',
+  }, 10000)
+}
