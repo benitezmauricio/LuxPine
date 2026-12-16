@@ -2,7 +2,7 @@
 
 ![Pino navideño iluminado con esferas de cuentos en un pueblo nevado](docs/assets/luxpine-banner.png)
 
-[Probar en local](#arranque-en-local) · [Arquitectura](#arquitectura) · [Modelo de datos](#diagrama-uml-modelo-de-dominio) · [Agente ASI:One](#agente-fetchai--asione)
+[Probar en local](#arranque-en-local) · [Arquitectura](#arquitectura) · [Modelo de datos](#diagrama-uml-modelo-de-dominio) · [Agente ASI:One](#agente-fetchai--asione) · [Despliegue](#despliegue-en-render-y-vercel)
 
 LuxPine es un agente conversacional navideño que transforma ideas familiares en cuentos cortos con tres escenas ilustradas en 2D. Cada cuento guardado se convierte en una esfera luminosa interactiva en un pino compartido. Podés crear historias desde la web o conversar con el agente en ASI:One.
 
@@ -12,7 +12,7 @@ El backend genera borradores con **Nebius Token Factory** y ofrece un modo demo 
 
 | Ruta | Contenido |
 | --- | --- |
-| `frontend/` | Aplicación web de React con el pino interactivo, el visor de escenas y la creación de cuentos. Su incorporación a `main` se sigue en la [Issue #7](https://github.com/benitezmauricio/LuxPine/issues/7). |
+| [`frontend/`](frontend/) | Aplicación web de React con el pino interactivo, el visor de escenas y la creación de cuentos. |
 | [`backend/`](backend/) | API, configuración, modelos de PostgreSQL, motor narrativo y carga de cuentos iniciales. |
 | [`backend/agent.py`](backend/agent.py) | Punto de entrada del agente de Fetch.ai. Recibe mensajes de chat, llama a FastAPI y envía la telemetría. |
 | [`docs/`](docs/) | Recursos de documentación y banner del proyecto. |
@@ -27,7 +27,7 @@ El backend genera borradores con **Nebius Token Factory** y ofrece un modo demo 
 
 | Capa | Tecnologías y función |
 | --- | --- |
-| Frontend | React, Vite, TypeScript y Tailwind CSS. Web Audio API para sintetizar música instrumental. |
+| Frontend | React, Vite, TypeScript y Tailwind CSS. Playlist MP3 con respaldo instrumental por Web Audio API. |
 | Backend | Python 3.11+, FastAPI, Uvicorn, SQLAlchemy y Pydantic. |
 | Base de datos | PostgreSQL con las tablas `stories` y `story_scenes`. |
 | Agente e IA | Fetch.ai `uagents`, Agentverse Mailbox y Agent Chat Protocol para ASI:One. Nebius Token Factory con fallback local. |
@@ -124,10 +124,10 @@ Con la API en ejecución, completá la [configuración de Agentverse](#agente-fe
 
 ### Terminal 3 — Frontend
 
-En una copia que incluya `frontend/package.json`, instalá las dependencias y arrancá Vite.
+Instalá las dependencias con el archivo de bloqueo del frontend y arrancá Vite.
 
 ```powershell
-npm.cmd --prefix frontend install
+npm.cmd --prefix frontend ci
 npm.cmd --prefix frontend run dev
 ```
 
@@ -142,5 +142,22 @@ Abrí [http://localhost:5173](http://localhost:5173). Vite usa `http://localhost
 5. Confirmá que el cuento aparezca en `GET /api/v1/stories` con origen `ASI_ONE`. Si configuraste `MS_INGEST_KEY`, podés comprobar la recepción de telemetría en el panel de Merry Shipmas.
 
 El flujo completo se validó en vivo con el generador local integrado. El agente respondió desde ASI:One, el cuento quedó guardado en PostgreSQL y se confirmó la recepción de la telemetría de Merry Shipmas. El soporte para Nebius Token Factory se habilita configurando `NEBIUS_API_KEY`.
+
+## Despliegue en Render y Vercel
+
+Configurá dos Web Services de Python en Render, ambos desde la raíz del repositorio y con el build `pip install -r backend/requirements.txt`. Usá una instancia PostgreSQL accesible desde la API.
+
+| Servicio | Comando de inicio | Ruta de healthcheck |
+| --- | --- | --- |
+| API | `python -m backend.app.seed && python -m uvicorn backend.app.main:app --host 0.0.0.0 --port "$PORT"` | `/api/v1/health` |
+| Agente | `python -m backend.agent` | `/health` |
+
+- **API en Render.** Configurá `DATABASE_URL` y `ALLOWED_ORIGINS` con el origen HTTPS exacto de Vercel. Configurá `NEBIUS_API_KEY` y, si corresponde, `NEBIUS_MODEL` para usar Nebius. El seed idempotente inicializa las tablas y los tres cuentos en cada arranque.
+- **Agente en Render.** Configurá `LUXPINE_AGENT_SEED` con una semilla privada estable, `AGENTVERSE_API_KEY` para el Mailbox, `MS_INGEST_KEY` para telemetría, `LUXPINE_API_URL` con la URL HTTPS de la API y `LUXPINE_PUBLIC_URL` con la URL de Vercel. Render define `PORT`. El proceso sirve `/` y `/health` en ese puerto mientras uAgents atiende el Mailbox. El healthcheck mide la disponibilidad del proceso y el registro del Mailbox se verifica en los logs de arranque.
+- **Frontend en Vercel.** Elegí el preset Vite con directorio raíz `frontend`, build `npm run build` y salida `dist`. Configurá `VITE_API_URL` con la URL HTTPS de la API de Render. Guardá las credenciales en el servicio correspondiente de Render.
+
+Para verificar el despliegue, consultá `/api/v1/health` en la API y `/health` en el agente. Abrí Vercel y comprobá que el árbol cargue cuentos de la API. Mandá una idea por ASI:One y abrí la esfera desde el enlace que devuelve el agente.
+
+Render Free suspende un servicio después de 15 minutos sin tráfico entrante. Antes de la demo, abrí la URL del agente para despertarlo y confirmá en ASI:One que responde. [Render Web Services](https://render.com/docs/web-services) · [Render Free](https://render.com/docs/free) · [Vite en Vercel](https://vercel.com/docs/frameworks/frontend/vite)
 
 [Guía oficial de Fetch.ai para el protocolo de chat y el Mailbox](https://innovationlab.fetch.ai/resources/docs/examples/chat-protocol/asi-compatible-uagents) · [Licencia MIT](LICENSE)

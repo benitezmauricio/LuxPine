@@ -1,5 +1,7 @@
 import asyncio, hmac, json, os, urllib.request
 import logging
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 from urllib.error import URLError
 
 from dotenv import load_dotenv
@@ -83,13 +85,13 @@ async def handle_acknowledgement(ctx: Context, sender: str, msg: ChatAcknowledge
     pass
 
 
-def build_agent(seed: str | None = None) -> Agent:
+def build_agent(seed: str | None = None, *, enable_inspector: bool = True) -> Agent:
     agent = Agent(
         name="LuxPine",
         seed=seed,
         port=8001,
         mailbox=True,
-        enable_agent_inspector=True,
+        enable_agent_inspector=enable_inspector,
         log_level=logging.INFO,
         publish_agent_details=True,
     )
@@ -99,7 +101,10 @@ def build_agent(seed: str | None = None) -> Agent:
     async def connect_mailbox(ctx: Context) -> None:
         api_key = os.getenv("AGENTVERSE_API_KEY", "").strip()
         if not api_key:
-            ctx.logger.info("Conectá el Mailbox desde el Agent Inspector.")
+            ctx.logger.info(
+                "Conectá el Mailbox desde el Agent Inspector."
+                if enable_inspector else "Configurá AGENTVERSE_API_KEY para registrar el Mailbox al arrancar."
+            )
             return
 
         info = agent.info
@@ -120,17 +125,66 @@ def build_agent(seed: str | None = None) -> Agent:
                 timeout=15,
             )
         except Exception:
-            ctx.logger.warning("No se pudo registrar el Mailbox con la clave. Revisá Agentverse o usá el Inspector.")
+            ctx.logger.warning("No se pudo registrar el Mailbox. Revisá la configuración en Agentverse.")
             return
         if result.success:
             ctx.logger.info("Mailbox registrado en Agentverse.")
         else:
-            ctx.logger.warning("Agentverse rechazó el registro del Mailbox. Revisá la clave o usá el Inspector.")
+            ctx.logger.warning("Agentverse rechazó el registro del Mailbox. Revisá la clave en Agentverse.")
 
     return agent
 
 
-if __name__ == "__main__":
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        if self.path.partition("?")[0] not in {"/", "/health"}:
+            self.send_error(404)
+            return
+
+        body = b"OK\n"
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args: object) -> None:
+        # Render probes this listener continuously.
+        pass
+
+
+def run_agent(agent: Agent, health_port: int | None) -> None:
+    if health_port is None:
+        agent.run()
+        return
+
+    with ThreadingHTTPServer(("0.0.0.0", health_port), HealthHandler) as server:
+        worker = Thread(target=server.serve_forever, name="luxpine-health", daemon=True)
+        worker.start()
+        print(f"Healthcheck HTTP activo en 0.0.0.0:{health_port}.", flush=True)
+        try:
+            agent.run()
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+def main() -> None:
     load_dotenv(ENV_FILE)
+    port = os.getenv("PORT")
+    health_port = None
+    if port is not None:
+        try:
+            health_port = int(port)
+        except ValueError:
+            raise SystemExit("PORT debe ser un entero entre 1 y 65535.") from None
+        if not 1 <= health_port <= 65535:
+            raise SystemExit("PORT debe ser un entero entre 1 y 65535.")
+
     seed = os.getenv("LUXPINE_AGENT_SEED", "").strip() or None
-    build_agent(seed).run()
+    # Mailbox runs without the local Inspector listener when Render supplies PORT.
+    run_agent(build_agent(seed, enable_inspector=health_port is None), health_port)
+
+
+if __name__ == "__main__":
+    main()
