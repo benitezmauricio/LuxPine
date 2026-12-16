@@ -156,6 +156,8 @@ Configurá dos Web Services de Python en Render, ambos desde la raíz del reposi
 - **Agente en Render.** Configurá `LUXPINE_AGENT_SEED` con una semilla privada estable, `AGENTVERSE_API_KEY` para el Mailbox, `MS_INGEST_KEY` para telemetría, `LUXPINE_API_URL` con la URL HTTPS de la API y `LUXPINE_PUBLIC_URL` con la URL de Vercel. Render define `PORT`. El proceso sirve `/` y `/health` en ese puerto mientras uAgents atiende el Mailbox. El healthcheck mide la disponibilidad del proceso y el registro del Mailbox se verifica en los logs de arranque.
 - **Frontend en Vercel.** Elegí el preset Vite con directorio raíz `frontend`, build `npm run build` y salida `dist`. Configurá `VITE_API_URL` con la URL HTTPS de la API de Render. Guardá las credenciales en el servicio correspondiente de Render.
 
+Si Agentverse informa `Agent mailbox not found`, compará la dirección pública `agent1…` del log de Render con la dirección registrada en Agentverse. Si falta el Mailbox, podés crearlo desde el Inspector local con **Connect → Mailbox** usando la misma `LUXPINE_AGENT_SEED` de Render. Después de conectarlo, detené el agente local y reiniciá el servicio en Render.
+
 Para verificar el despliegue, consultá `/api/v1/health` en la API y `/health` en el agente. Abrí Vercel y comprobá que el árbol cargue cuentos de la API. Mandá una idea por ASI:One y abrí la esfera desde el enlace que devuelve el agente.
 
 Render Free suspende un servicio después de 15 minutos sin tráfico entrante. Antes de la demo, abrí la URL del agente para despertarlo y confirmá en ASI:One que responde. [Render Web Services](https://render.com/docs/web-services) · [Render Free](https://render.com/docs/free) · [Vite en Vercel](https://vercel.com/docs/frameworks/frontend/vite)

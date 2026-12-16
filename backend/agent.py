@@ -5,7 +5,7 @@ from threading import Thread
 from urllib.error import URLError
 
 from dotenv import load_dotenv
-from uagents import Agent, Context, Protocol
+from uagents import Agent, Context, Model, Protocol
 from uagents.mailbox import register_in_agentverse
 from uagents_core.contrib.protocols.chat import (
     ChatAcknowledgement,
@@ -19,6 +19,7 @@ from uagents_core.registration import AgentverseConnectRequest, RegistrationRequ
 from .app.config import ENV_FILE
 
 LOCAL_API_URL = "http://127.0.0.1:8000"
+AGENT_PORT = 8001
 
 
 def track_shipmas_user(sender: str) -> None:
@@ -85,17 +86,32 @@ async def handle_acknowledgement(ctx: Context, sender: str, msg: ChatAcknowledge
     pass
 
 
-def build_agent(seed: str | None = None, *, enable_inspector: bool = True) -> Agent:
+class AgentHealth(Model):
+    status: str
+
+
+def build_agent(seed: str | None = None, *, health_port: int | None = None) -> Agent:
+    enable_inspector = health_port is None
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
     agent = Agent(
         name="LuxPine",
         seed=seed,
-        port=8001,
+        port=AGENT_PORT + 1 if health_port == AGENT_PORT else AGENT_PORT,
+        loop=loop,
         mailbox=True,
         enable_agent_inspector=enable_inspector,
         log_level=logging.INFO,
         publish_agent_details=True,
     )
     agent.include(chat, publish_manifest=True)
+
+    if not enable_inspector:
+        # In Mailbox mode uAgents can exit without a REST handler to keep its server running.
+        # Render routes public traffic to the separate listener on PORT.
+        @agent.on_rest_get("/health", AgentHealth)
+        async def internal_health(ctx: Context) -> AgentHealth:
+            return AgentHealth(status="ok")
 
     @agent.on_event("startup")
     async def connect_mailbox(ctx: Context) -> None:
@@ -183,7 +199,7 @@ def main() -> None:
 
     seed = os.getenv("LUXPINE_AGENT_SEED", "").strip() or None
     # Mailbox runs without the local Inspector listener when Render supplies PORT.
-    run_agent(build_agent(seed, enable_inspector=health_port is None), health_port)
+    run_agent(build_agent(seed, health_port=health_port), health_port)
 
 
 if __name__ == "__main__":
