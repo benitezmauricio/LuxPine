@@ -1,5 +1,6 @@
 import asyncio, hmac, json, os, urllib.request
 import logging
+import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from urllib.error import URLError
@@ -67,7 +68,8 @@ async def handle_message(ctx: Context, sender: str, msg: ChatMessage) -> None:
     track_shipmas_user(sender)
     await ctx.send(sender, ChatAcknowledgement(acknowledged_msg_id=msg.msg_id))
 
-    idea = " ".join(block.text for block in msg.content if isinstance(block, TextContent)).strip()
+    text = " ".join(block.text for block in msg.content if isinstance(block, TextContent)).strip()
+    idea = re.sub(r"^(?:@\S+\s*)+", "", text).strip()
     if not idea or len(idea) > 1200:
         reply = "Mandame una idea para un cuento navideño en un mensaje de hasta 1200 caracteres."
     else:
