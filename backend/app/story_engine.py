@@ -41,12 +41,19 @@ def demo_story(request: StorySuggestionRequest) -> StoryDraft:
 
 def suggest_story(request: StorySuggestionRequest) -> StorySuggestion:
     settings = get_settings()
-    key = settings.nebius_api_key.get_secret_value().strip() if settings.nebius_api_key else ""
+    llm_key = settings.llm_api_key.get_secret_value().strip() if settings.llm_api_key else ""
+    key = llm_key
+    if not key and settings.nebius_api_key:
+        key = settings.nebius_api_key.get_secret_value().strip()
     if key:
+        # Only send credentials to a custom endpoint when its own key is configured.
+        base_url = (settings.llm_base_url.strip() if llm_key else "") or NEBIUS_BASE_URL
+        model = settings.llm_model.strip() or settings.nebius_model.strip() or DEFAULT_NEBIUS_MODEL
+        generation_mode = "nebius" if base_url.rstrip("/") == NEBIUS_BASE_URL.rstrip("/") else "llm"
         try:
-            with OpenAI(base_url=NEBIUS_BASE_URL, api_key=key, timeout=20, max_retries=1) as client:
+            with OpenAI(base_url=base_url, api_key=key, timeout=20, max_retries=1) as client:
                 completion = client.chat.completions.create(
-                    model=settings.nebius_model.strip() or DEFAULT_NEBIUS_MODEL,
+                    model=model,
                     messages=[
                         {
                             "role": "system",
@@ -65,8 +72,8 @@ def suggest_story(request: StorySuggestionRequest) -> StorySuggestion:
                 )
             content = completion.choices[0].message.content if completion.choices else None
             draft = StoryDraft.model_validate_json(content or "")
-            return StorySuggestion(**draft.model_dump(), generation_mode="nebius")
+            return StorySuggestion(**draft.model_dump(), generation_mode=generation_mode)
         except (OpenAIError, ValidationError):
-            logger.warning("Nebius no entregó un cuento válido. Se usará el modo demo.")
+            logger.warning("El proveedor LLM no entregó un cuento válido. Se usará el modo demo.")
 
     return StorySuggestion(**demo_story(request).model_dump(), generation_mode="demo")

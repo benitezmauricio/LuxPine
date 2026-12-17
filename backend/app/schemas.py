@@ -63,4 +63,4 @@ class StorySuggestionRequest(BaseModel):
 
 
 class StorySuggestion(StoryDraft):
-    generation_mode: Literal["nebius", "demo"]
+    generation_mode: Literal["llm", "nebius", "demo"]

@@ -97,7 +97,9 @@ if (-not (Test-Path .\.venv)) { python -m venv .venv }
 if (-not (Test-Path .\.env)) { Copy-Item .env.example .env }
 ```
 
-Configurá `DATABASE_URL` en el `.env` de la raíz con la conexión de PostgreSQL. El rol local necesita permisos para crear tablas en el esquema y guardar cuentos. Configurá `NEBIUS_API_KEY` y, si corresponde, `NEBIUS_MODEL` para habilitar la generación con el proveedor. Con la clave vacía, las sugerencias usan el modo demo.
+Configurá `DATABASE_URL` en el `.env` de la raíz con la conexión de PostgreSQL. El rol local necesita permisos para crear tablas en el esquema y guardar cuentos.
+
+Para generar cuentos con un proveedor compatible con la API de OpenAI en modo JSON, configurá `LLM_API_KEY`, `LLM_BASE_URL` y `LLM_MODEL`. Sin `LLM_API_KEY`, se usa `NEBIUS_API_KEY` con la URL de Nebius. Sin `LLM_BASE_URL` se usa la URL de Nebius, y sin `LLM_MODEL` se usa `NEBIUS_MODEL` o su valor predeterminado. Sin claves o si el proveedor falla o devuelve un cuento inválido, las sugerencias usan el generador local.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
@@ -152,7 +154,7 @@ Configurá dos Web Services de Python en Render, ambos desde la raíz del reposi
 | API | `python -m backend.app.seed && python -m uvicorn backend.app.main:app --host 0.0.0.0 --port "$PORT"` | `/api/v1/health` |
 | Agente | `python -m backend.agent` | `/health` |
 
-- **API en Render.** Configurá `DATABASE_URL` y `ALLOWED_ORIGINS` con el origen HTTPS exacto de Vercel. Configurá `NEBIUS_API_KEY` y, si corresponde, `NEBIUS_MODEL` para usar Nebius. El seed idempotente inicializa las tablas y los tres cuentos en cada arranque.
+- **API en Render.** Configurá `DATABASE_URL` y `ALLOWED_ORIGINS` con el origen HTTPS exacto de Vercel. Definí las variables del proveedor LLM en el entorno del servicio, según la configuración de arriba. El seed idempotente inicializa las tablas y los tres cuentos en cada arranque.
 - **Agente en Render.** Configurá `LUXPINE_AGENT_SEED` con una semilla privada estable, `AGENTVERSE_API_KEY` para el Mailbox, `MS_INGEST_KEY` para telemetría, `LUXPINE_API_URL` con la URL HTTPS de la API y `LUXPINE_PUBLIC_URL` con la URL de Vercel. Render define `PORT`. El proceso sirve `/` y `/health` en ese puerto mientras uAgents atiende el Mailbox. El healthcheck mide la disponibilidad del proceso y el registro del Mailbox se verifica en los logs de arranque.
 - **Frontend en Vercel.** Elegí el preset Vite con directorio raíz `frontend`, build `npm run build` y salida `dist`. Configurá `VITE_API_URL` con la URL HTTPS de la API de Render. Guardá las credenciales en el servicio correspondiente de Render.
 

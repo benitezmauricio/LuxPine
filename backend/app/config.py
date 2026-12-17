@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     )
 
     database_url: SecretStr | None = None
+    llm_api_key: SecretStr | None = None
+    llm_base_url: str = ""
+    llm_model: str = ""
     nebius_api_key: SecretStr | None = None
     nebius_model: str = DEFAULT_NEBIUS_MODEL
     allowed_origins: Annotated[list[str], NoDecode] = [LOCAL_FRONTEND]
