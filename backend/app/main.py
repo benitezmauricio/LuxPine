@@ -1,19 +1,24 @@
+import asyncio
+import logging
+from contextlib import asynccontextmanager, suppress
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from openai import OpenAIError
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from .config import get_settings
 from .database import DatabaseNotConfigured, get_engine, get_session, lock_story_writes
 from .image_engine import generate_scene_images, image_generation_enabled
-from .models import Story
+from .migrate import initialize_database_schema
+from .models import Story, StoryScene
 from .schemas import (
     StoryCreate, StoryDetail, StorySuggestion, StorySuggestionRequest, StorySummary,
     StoryTranslation, StoryTranslationRequest,
@@ -21,7 +26,60 @@ from .schemas import (
 from .stories import insert_story, story_language
 from .story_engine import StoryProviderUnavailable, suggest_story, translate_story
 
-app = FastAPI(title="LuxPine API")
+logger = logging.getLogger(__name__)
+SQLSTATE_REASONS = {
+    "42P01": "undefined_table",
+    "42703": "undefined_column",
+    "42501": "insufficient_privilege",
+    "55P03": "lock_timeout",
+    "57014": "query_cancelled_or_timed_out",
+}
+
+
+def log_database_error(operation: str, error: DatabaseNotConfigured | SQLAlchemyError) -> None:
+    driver_error = getattr(error, "orig", None)
+    sqlstate = getattr(driver_error, "sqlstate", None)
+    reason = "configuration" if isinstance(error, DatabaseNotConfigured) else SQLSTATE_REASONS.get(sqlstate, "database_error")
+    # Driver messages and SQLAlchemy tracebacks can include connection or query data.
+    logger.error("postgresql_error operation=%s exception=%s driver_exception=%s sqlstate=%s reason=%s",
+                 operation, type(error).__name__, type(driver_error).__name__ if driver_error else "-",
+                 sqlstate or "-", reason)
+
+
+async def try_initialize_schema() -> bool | None:
+    try:
+        await run_in_threadpool(initialize_database_schema)
+    except DatabaseNotConfigured as error:
+        log_database_error("schema_startup", error)
+        return None
+    except SQLAlchemyError as error:
+        log_database_error("schema_startup", error)
+        return False
+    return True
+
+
+async def retry_schema_startup() -> None:
+    for delay in (5, 15, 30):
+        await asyncio.sleep(delay)
+        if await try_initialize_schema() is not False:
+            return
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    retry_task = None
+    if await try_initialize_schema() is False:
+        retry_task = asyncio.create_task(retry_schema_startup())
+    try:
+        yield
+    finally:
+        if retry_task:
+            retry_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await retry_task
+
+
+app = FastAPI(title="LuxPine API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().allowed_origins,
@@ -37,8 +95,11 @@ class HealthResponse(BaseModel):
     database: Literal["connected", "unavailable"]
 
 
+@app.exception_handler(DatabaseNotConfigured)
 @app.exception_handler(SQLAlchemyError)
-def database_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+def database_error(request: Request, exc: DatabaseNotConfigured | SQLAlchemyError) -> JSONResponse:
+    route = getattr(request.scope.get("route"), "path", "-")
+    log_database_error(f"{request.method} {route}", exc)
     return JSONResponse(status_code=503, content={"detail": "PostgreSQL no disponible."})
 
 
@@ -46,9 +107,10 @@ def database_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:
 def health(response: Response) -> HealthResponse:
     try:
         with get_engine().connect() as connection:
-            connection.execute(text("SELECT 1"))
+            connection.execute(select(Story, StoryScene).join(StoryScene).limit(0))
         return HealthResponse(status="ok", database="connected")
-    except (DatabaseNotConfigured, SQLAlchemyError):
+    except (DatabaseNotConfigured, SQLAlchemyError) as error:
+        log_database_error("GET /api/v1/health", error)
         response.status_code = 503
         return HealthResponse(status="unavailable", database="unavailable")
 

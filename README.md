@@ -141,7 +141,7 @@ La API conserva tres escenas por cuento. El generador guarda una descripción vi
 
 El adaptador envía un `POST` a `<IMAGE_BASE_URL>/images/generations` por escena, en paralelo. Envía JSON con `model`, `prompt` y `n: 1`, más `Authorization: Bearer …` si hay clave. Espera una respuesta JSON con `data[0].url`, una **URL HTTPS pública y permanente** servida por el proveedor o por su almacenamiento durable. Si el servicio devuelve imágenes en base64 o enlaces temporarios, el adaptador del proveedor debe publicarlas en almacenamiento durable y devolver ese enlace. LuxPine guarda los enlaces en PostgreSQL. Ante cuotas, errores o al superar 12 segundos, conserva las imágenes que llegaron y usa ilustraciones locales para las escenas restantes.
 
-El arranque de Render ya ejecuta `python -m backend.app.seed`, que aplica la migración aditiva de forma idempotente. Para aplicarla sobre una base existente sin volver a correr la carga inicial, usá `python -m backend.app.migrate`. Para ilustrar un cuento anterior bajo demanda, ejecutá `python -m backend.app.regenerate_images UUID_DEL_CUENTO` con el proveedor configurado. Si faltan las descripciones visuales, ese comando usa el LLM para prepararlas. Una regeneración parcial conserva las ilustraciones que no pudo reemplazar.
+El arranque de FastAPI crea las tablas faltantes y aplica la migración aditiva de forma idempotente. Para inicializar el esquema manualmente, usá `python -m backend.app.migrate`. La carga de cuentos de muestra es opcional y se ejecuta aparte con `python -m backend.app.seed`. Para ilustrar un cuento anterior bajo demanda, ejecutá `python -m backend.app.regenerate_images UUID_DEL_CUENTO` con el proveedor configurado. Si faltan las descripciones visuales, ese comando usa el LLM para prepararlas. Una regeneración parcial conserva las ilustraciones que no pudo reemplazar.
 
 Al abrir un cuento o cambiar el idioma del lector, se usa la traducción guardada si está disponible. Si falta, el lector llama a `POST /api/v1/stories/{id}/translations` con `language` igual a `es` o `en` y mantiene el original visible mientras espera. PostgreSQL guarda el resultado por cuento e idioma. El listado usa los títulos ya traducidos, y los cuentos antiguos sin idioma guardado se clasifican según su texto.
 
@@ -161,10 +161,10 @@ Configurá dos Web Services de Python en Render, ambos desde la raíz del reposi
 
 | Servicio | Comando de inicio | Ruta de healthcheck |
 | --- | --- | --- |
-| API | `python -m backend.app.seed && python -m uvicorn backend.app.main:app --host 0.0.0.0 --port "$PORT"` | `/api/v1/health` |
+| API | `python -m uvicorn backend.app.main:app --host 0.0.0.0 --port "$PORT"` | `/api/v1/health` |
 | Agente | `python -m backend.agent` | `/health` |
 
-- **API en Render.** Configurá `DATABASE_URL` y `ALLOWED_ORIGINS` con el origen HTTPS exacto de Vercel. Definí las variables del proveedor LLM en el entorno del servicio, según la configuración de arriba. El seed idempotente inicializa las tablas y los tres cuentos en cada arranque.
+- **API en Render.** Configurá `DATABASE_URL` y `ALLOWED_ORIGINS` con el origen HTTPS exacto de Vercel. Definí las variables del proveedor LLM en el entorno del servicio, según la configuración de arriba. El healthcheck verifica que las tablas de cuentos y escenas se puedan consultar con el esquema actual.
 - **Agente en Render.** Configurá `LUXPINE_AGENT_SEED` con una semilla privada estable, `AGENTVERSE_API_KEY` para el Mailbox, `MS_INGEST_KEY` para telemetría, `LUXPINE_API_URL` con la URL HTTPS de la API y `LUXPINE_PUBLIC_URL` con la URL de Vercel. Render define `PORT`. El proceso sirve `/` y `/health` en ese puerto mientras uAgents atiende el Mailbox. El healthcheck mide la disponibilidad del proceso y el registro del Mailbox se verifica en los logs de arranque.
 - **Frontend en Vercel.** Elegí el preset Vite con directorio raíz `frontend`, build `npm run build` y salida `dist`. Configurá `VITE_API_URL` con la URL HTTPS de la API de Render. Guardá las credenciales en el servicio correspondiente de Render.
 

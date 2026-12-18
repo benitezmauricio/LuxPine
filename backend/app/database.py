@@ -1,7 +1,6 @@
 from collections.abc import Iterator
 from functools import lru_cache
 
-from fastapi import HTTPException
 from sqlalchemy import URL, create_engine, make_url, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
@@ -36,11 +35,7 @@ def get_engine() -> Engine:
 
 
 def get_session() -> Iterator[Session]:
-    try:
-        engine = get_engine()
-    except DatabaseNotConfigured:
-        raise HTTPException(status_code=503, detail="PostgreSQL no disponible.") from None
-    with Session(engine) as session:
+    with Session(get_engine()) as session:
         yield session
 
 

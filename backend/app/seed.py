@@ -4,8 +4,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from .database import DatabaseNotConfigured, get_engine, lock_story_writes
-from .migrate import migrate_story_columns
-from .models import Base, Story
+from .migrate import initialize_story_schema
+from .models import Story
 from .schemas import SceneDraft, StoryCreate
 from .stories import insert_story
 
@@ -105,8 +105,7 @@ def seed_demo_stories() -> int:
     inserted = 0
     with Session(get_engine()) as session, session.begin():
         lock_story_writes(session)
-        Base.metadata.create_all(session.connection())
-        migrate_story_columns(session.connection())
+        initialize_story_schema(session.connection())
         for raw_id, payload in DEMO_STORIES:
             story_id = UUID(raw_id)
             if session.get(Story, story_id) is None:
