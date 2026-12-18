@@ -18,9 +18,20 @@ from uagents_core.contrib.protocols.chat import (
 from uagents_core.registration import AgentverseConnectRequest, RegistrationRequest
 
 from .app.config import ENV_FILE
+from .app.schemas import StoryLanguage
 
 LOCAL_API_URL = "http://127.0.0.1:8000"
+PUBLIC_TREE_URL = "https://luxpine.vercel.app"
 AGENT_PORT = 8001
+LANGUAGE_REQUEST = re.compile(r"\b(?:in\s+(english|spanish)|en\s+(ingl[eé]s|espa[ñn]ol))\b", re.IGNORECASE)
+SPANISH_WORDS = set(
+    "el la los las un una unos unas y o en con sin sobre de del para por que escribe escribí escribi "
+    "hacé hace haz crea creá inventa cuento historia navidad navideño navideña nieve árbol arbol".split()
+)
+ENGLISH_WORDS = set(
+    "the a an and in on with about of to for is was were this that please "
+    "story christmas santa snow tree write make create tell".split()
+)
 
 
 def track_shipmas_user(sender: str) -> None:
@@ -53,13 +64,35 @@ def post_to_api(path: str, payload: dict) -> dict:
         return json.load(response)
 
 
+def detect_language(idea: str) -> StoryLanguage:
+    text = idea.casefold()
+    requests = LANGUAGE_REQUEST.findall(text)
+    if requests:
+        in_language, en_language = requests[-1]
+        return "en" if (in_language or en_language) in {"english", "inglés", "ingles"} else "es"
+    if re.search(r"[ñ¿¡áéíóúü]", text):
+        return "es"
+
+    words = re.findall(r"[^\W\d_]+", text)
+    english_score = sum(word in ENGLISH_WORDS for word in words)
+    spanish_score = sum(word in SPANISH_WORDS for word in words)
+    return "en" if english_score > spanish_score else "es"
+
+
 def write_chat_story(idea: str) -> str:
-    draft = post_to_api("/suggest", {"idea": idea, "mode": "complete"})
-    story = post_to_api("", {**draft, "source": "ASI_ONE", "prompt_seed": idea})
-    scenes = "\n\n".join(scene["narrative_text"] for scene in story["scenes"])
-    public_url = os.getenv("LUXPINE_PUBLIC_URL", "").strip().rstrip("/")
-    link = f"{public_url}/?story={story['id']}" if public_url else f"ID del cuento: {story['id']}"
-    mode = "\nModo demo" if draft["generation_mode"] == "demo" else ""
+    language = detect_language(idea)
+    draft = post_to_api("/suggest", {"idea": idea, "mode": "complete", "language": language})
+    story = post_to_api("", {**draft, "source": "ASI_ONE", "prompt_seed": idea, "language": language})
+
+    heading = "Scene" if language == "en" else "Escena"
+    scenes = "\n\n".join(
+        f"{heading} {scene['scene_order']}\n\n{scene['narrative_text']}"
+        for scene in sorted(story["scenes"], key=lambda scene: scene["scene_order"])
+    )
+    public_url = os.getenv("LUXPINE_PUBLIC_URL", "").strip().rstrip("/") or PUBLIC_TREE_URL
+    link = f"{public_url}/?story={story['id']}"
+    demo_label = "Demo mode" if language == "en" else "Modo demo"
+    mode = f"\n{demo_label}" if draft["generation_mode"] == "demo" else ""
     return f"{story['title']}{mode}\n\n{scenes}\n\n{link}"
 
 
