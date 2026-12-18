@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ChevronDown, CircleAlert, LoaderCircle, Plus, Snowflake, Sparkles, TreePine } from 'lucide-react'
 import { canChangeApi, createStory, initialApi, listStories, loadAudiences, readStory, saveApi, saveAudiences } from './api'
 import { ConnectionDialog, CreateDialog, StoryDialog, orbTransitionMs } from './Dialogs'
 import { prepareSceneImage } from './sceneArtwork'
+import { LanguageSwitch } from './LanguageSwitch'
 import { MusicToggle } from './MusicToggle'
 import { copy, initialLanguage, LanguageContext, saveLanguage } from './i18n'
-import type { Audience, AudienceFilter, Story, StoryInput, Summary } from './stories'
+import type { Language } from './i18n'
+import type { Audience, AudienceFilter, Story, StoryInput, Summary, Translation } from './stories'
 import { focusSphere, ornamentsPerPage, WinterScene } from './WinterScene'
 import type { OrbFocus } from './WinterScene'
 
@@ -44,6 +46,23 @@ export function App() {
   const opener = useRef<HTMLElement | null>(null)
   const requestedStory = useRef(new URLSearchParams(window.location.search).get('story'))
   const storyRequests = useRef(new Map<string, Promise<Story>>())
+
+  function changeLanguage(value: Language) {
+    setLanguage(value)
+    saveLanguage(value)
+  }
+
+  const rememberTranslation = useCallback((id: string, target: Language, translation: Translation) => {
+    const withTranslation = (story: Story): Story => ({
+      ...story, translations: { ...story.translations, [target]: translation },
+    })
+    const key = base + '/' + id
+    const cached = storyRequests.current.get(key)
+    if (cached) storyRequests.current.set(key, cached.then(withTranslation))
+    setReader(current => current?.story.id === id ? { ...current, story: withTranslation(current.story) } : current)
+    setApiStories(current => current.map(story => story.id === id
+      ? { ...story, translated_titles: { ...story.translated_titles, [target]: translation.title } } : story))
+  }, [base])
 
   useEffect(() => {
     document.documentElement.lang = language
@@ -152,7 +171,7 @@ export function App() {
     const story = all.find((item) => item.id === id)
     if (story) {
       setPage(Math.floor(all.indexOf(story) / ornamentsPerPage))
-      void openStory(story, focusSphere(document.getElementById('ornament-' + story.id)))
+      void openStory(story, focusSphere(document.getElementById('ornament-' + story.id), story.ornament_color))
     } else {
       setNotice('invalidLink')
     }
@@ -163,7 +182,7 @@ export function App() {
     readerRequest.current?.abort()
     setClosing(true)
     setStoryLink(null)
-    const delay = orbTransitionMs()
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : orbTransitionMs
     closeTimer.current = window.setTimeout(() => {
       closeTimer.current = undefined
       setOverlay(null)
@@ -206,7 +225,7 @@ export function App() {
       setPage(Math.floor(all.filter((item) => item.tree_slot < story.tree_slot).length / ornamentsPerPage))
       setStoryLink(story.id)
       opener.current = document.getElementById('create-ornament')
-      setFocus(focusSphere(null))
+      setFocus(focusSphere(null, story.ornament_color))
       setReader({ story, audience: input.audience })
       setOverlay('reader')
     } catch (error) {
@@ -249,12 +268,7 @@ export function App() {
               </button>
             ))}
           </div>
-          <div className="filters language-switch" role="group" aria-label={t.language}>
-            {(['es', 'en'] as const).map((option) => (
-              <button type="button" key={option} lang={option} aria-pressed={language === option}
-                onClick={() => { setLanguage(option); saveLanguage(option) }}>{option.toUpperCase()}</button>
-            ))}
-          </div>
+          <LanguageSwitch onChange={changeLanguage} />
         </div>
       </header>
 
@@ -292,7 +306,8 @@ export function App() {
       <MusicToggle />
       {overlay === 'connection' && <ConnectionDialog base={base} onSave={connect} onClose={() => setOverlay(null)} />}
       {overlay === 'create' && <CreateDialog onCreate={addStory} onClose={() => setOverlay(null)} />}
-      {overlay === 'reader' && focus && <StoryDialog reader={reader} base={base} focus={focus} closing={closing} onClose={closeReader} />}
+      {overlay === 'reader' && focus && <StoryDialog reader={reader} base={base} focus={focus} closing={closing}
+        onClose={closeReader} onLanguageChange={changeLanguage} onTranslated={rememberTranslation} />}
     </div>
     </LanguageContext.Provider>
   )

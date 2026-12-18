@@ -11,6 +11,7 @@ export interface Summary {
   ornament_color: string
   tree_slot: number
   source: 'WEB' | 'ASI_ONE'
+  translated_titles?: Partial<Record<Language, string>>
 }
 
 export interface SceneDraft {
@@ -33,6 +34,7 @@ export interface Draft {
 export interface Story extends Summary, Draft {
   created_at: string
   language?: Language | null
+  translations?: Partial<Record<Language, Translation>> | null
   scenes: (SceneDraft & { scene_order: number; image_url?: string | null })[]
 }
 

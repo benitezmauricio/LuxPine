@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from openai import OpenAIError
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
@@ -55,7 +55,13 @@ def health(response: Response) -> HealthResponse:
 
 @app.get("/api/v1/stories")
 def list_stories(session: DatabaseSession) -> list[StorySummary]:
-    stories = session.scalars(select(Story).order_by(Story.tree_slot))
+    translated_titles = func.jsonb_strip_nulls(func.jsonb_build_object(
+        "es", Story.translations["es"]["title"].astext,
+        "en", Story.translations["en"]["title"].astext,
+    )).label("translated_titles")
+    stories = session.execute(select(
+        Story.id, Story.title, Story.author_name, Story.ornament_color, Story.tree_slot, Story.source, translated_titles,
+    ).order_by(Story.tree_slot)).mappings()
     return [StorySummary.model_validate(story) for story in stories]
 
 

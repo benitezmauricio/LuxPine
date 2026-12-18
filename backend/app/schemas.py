@@ -52,17 +52,12 @@ class StorySummary(BaseModel):
     ornament_color: Color
     tree_slot: int
     source: StorySource
+    translated_titles: dict[StoryLanguage, str] = Field(default_factory=dict)
 
 
 class StorySceneRead(SceneDraft):
     scene_order: int
     image_url: str | None = None
-
-
-class StoryDetail(StorySummary, StoryDraft):
-    created_at: datetime
-    language: StoryLanguage | None = None
-    scenes: list[StorySceneRead] = Field(min_length=3, max_length=3)
 
 
 class StorySuggestionRequest(BaseModel):
@@ -92,3 +87,10 @@ class StoryTranslation(BaseModel):
     theme: ShortLabel
     weather: ShortLabel
     scenes: list[SceneText] = Field(min_length=3, max_length=3)
+
+
+class StoryDetail(StorySummary, StoryDraft):
+    created_at: datetime
+    language: StoryLanguage | None = None
+    translations: dict[StoryLanguage, StoryTranslation] | None = None
+    scenes: list[StorySceneRead] = Field(min_length=3, max_length=3)

@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Snowflake } from 'lucide-react'
 import type { Summary } from './stories'
 import { displayStoryText } from './stories'
-import { useCopy } from './i18n'
+import { LanguageContext, useCopy } from './i18n'
 import city from './assets/winter-village.png'
 import tree from './assets/winter-tree.png'
 import { Crossing } from './WinterWalkers'
@@ -13,7 +13,7 @@ const branchPositions = [
 ] as const
 
 export const ornamentsPerPage = branchPositions.length
-export type OrbFocus = { x: number; y: number }
+export type OrbFocus = { x: number; y: number; radius: number; color: string }
 
 const snowflakes = Array.from({ length: 42 }, (_, index) => ({
   x: (index * 37.91 + 11) % 100,
@@ -75,16 +75,18 @@ export function safeColor(color: string, fallback = '#dca954') {
   return CSS.supports('color', color) ? color : fallback
 }
 
-export function focusSphere(element: HTMLElement | null): OrbFocus {
+export function focusSphere(element: HTMLElement | null, color: string): OrbFocus {
   const rect = element?.querySelector('.ornament-glass')?.getBoundingClientRect()
-  if (rect) return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
-  return { x: window.innerWidth / 2, y: window.innerHeight * 0.48 }
+  if (rect) return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, radius: rect.width / 2, color: safeColor(color) }
+  return { x: window.innerWidth / 2, y: window.innerHeight * 0.48, radius: 14, color: safeColor(color) }
 }
 
 export function orbStyle(focus: OrbFocus) {
   return {
     '--orb-x': focus.x + 'px',
     '--orb-y': focus.y + 'px',
+    '--orb-radius': focus.radius + 'px',
+    '--orb-color': focus.color,
   } as CSSProperties
 }
 
@@ -102,6 +104,7 @@ interface SceneProps {
 
 export function WinterScene({ stories, focus, zoomed, onSelect, onPrepare, page, pageCount, onPage, children }: SceneProps) {
   const t = useCopy()
+  const language = useContext(LanguageContext)
   return (
     <section className="winter-frame" aria-label={t.tree}>
       <div className="winter-window">
@@ -124,7 +127,7 @@ export function WinterScene({ stories, focus, zoomed, onSelect, onPrepare, page,
               <div className="ornaments">
                 {stories.map((story, index) => {
                   const point = branchPositions[index]
-                  const title = displayStoryText(story.title)
+                  const title = displayStoryText(story.translated_titles?.[language] ?? story.title)
                   const style = {
                     left: point[0] + '%', top: point[1] + '%',
                     '--ornament': safeColor(story.ornament_color),
@@ -134,7 +137,7 @@ export function WinterScene({ stories, focus, zoomed, onSelect, onPrepare, page,
                   return (
                     <button className="ornament-button" id={'ornament-' + story.id} key={story.id} style={style} type="button"
                       onFocus={() => onPrepare(story.id)} onPointerEnter={(event) => { if (event.pointerType === 'mouse') onPrepare(story.id) }}
-                      onClick={(event) => onSelect(story, focusSphere(event.currentTarget))} aria-label={t.read(title)}>
+                      onClick={(event) => onSelect(story, focusSphere(event.currentTarget, story.ornament_color))} aria-label={t.read(title)}>
                       <span aria-hidden="true" className="ornament-glass" />
                       <span className="ornament-title" aria-hidden="true">{title}</span>
                     </button>

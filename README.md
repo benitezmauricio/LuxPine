@@ -143,7 +143,7 @@ El adaptador envía un `POST` a `<IMAGE_BASE_URL>/images/generations` por escena
 
 El arranque de Render ya ejecuta `python -m backend.app.seed`, que aplica la migración aditiva de forma idempotente. Para aplicarla sobre una base existente sin volver a correr la carga inicial, usá `python -m backend.app.migrate`. Para ilustrar un cuento anterior bajo demanda, ejecutá `python -m backend.app.regenerate_images UUID_DEL_CUENTO` con el proveedor configurado. Si faltan las descripciones visuales, ese comando usa el LLM para prepararlas. Una regeneración parcial conserva las ilustraciones que no pudo reemplazar.
 
-El botón de traducción usa `POST /api/v1/stories/{id}/translations` con `language` igual a `es` o `en`. PostgreSQL guarda el resultado por cuento e idioma. Los cuentos antiguos sin idioma guardado se clasifican según su texto para ofrecer el botón. El lector conserva el original y permite volver a él.
+Al abrir un cuento o cambiar el idioma del lector, se usa la traducción guardada si está disponible. Si falta, el lector llama a `POST /api/v1/stories/{id}/translations` con `language` igual a `es` o `en` y mantiene el original visible mientras espera. PostgreSQL guarda el resultado por cuento e idioma. El listado usa los títulos ya traducidos, y los cuentos antiguos sin idioma guardado se clasifican según su texto.
 
 ## Agente Fetch.ai / ASI:One
 
