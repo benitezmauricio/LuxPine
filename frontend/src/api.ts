@@ -1,5 +1,4 @@
-import type { Audience, Draft, Story, StoryInput, Summary } from './stories'
-import { audienceNames } from './stories'
+import type { Audience, Draft, Story, StoryInput, Summary, Translation } from './stories'
 import type { Language } from './i18n'
 
 const API_KEY = 'luxpine:api-url'
@@ -72,10 +71,17 @@ export function readStory(base: string, id: string, signal: AbortSignal): Promis
   return request(base, '/' + encodeURIComponent(id), signal)
 }
 
-export async function createStory(base: string, input: StoryInput, language: Language, signal: AbortSignal): Promise<Story> {
-  const idea = [input.title && 'Título sugerido: ' + input.title, 'Tono: ' + input.tone, 'Público: ' + audienceNames[input.audience], input.idea]
-    .filter(Boolean).join('. ')
-  const draft = await request<Draft>(base, '/suggest', signal, { idea, mode: 'complete', language }, 50000)
+export function translateStory(base: string, id: string, language: Language, signal: AbortSignal): Promise<Translation> {
+  return request(base, '/' + encodeURIComponent(id) + '/translations', signal, { language }, 55_000)
+}
+
+export async function createStory(base: string, input: StoryInput, language: Language, signal: AbortSignal,
+  onSave: (illustrations: boolean) => void): Promise<Story> {
+  const draft = await request<Draft & { illustrations_enabled?: boolean }>(base, '/suggest', signal, {
+    idea: input.idea, mode: 'complete', language, title_hint: input.title || undefined,
+    tone: input.tone, audience: input.audience === 'grandes' ? 'adults' : 'kids',
+  }, 50000)
+  onSave(Boolean(draft.illustrations_enabled && draft.scenes.some(scene => scene.image_prompt)))
   return request(base, '', signal, {
     title: language === 'en' ? draft.title : input.title || draft.title,
     ornament_color: draft.ornament_color,
@@ -87,5 +93,5 @@ export async function createStory(base: string, input: StoryInput, language: Lan
     prompt_seed: input.idea,
     source: 'WEB',
     language,
-  }, 10000)
+  }, 22000)
 }

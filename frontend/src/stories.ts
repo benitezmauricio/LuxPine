@@ -1,6 +1,8 @@
 export type Audience = 'infantil' | 'grandes'
 export type AudienceFilter = Audience | 'todas'
-export type Tone = 'Mágico' | 'Divertido' | 'Nostálgico' | 'Aventura'
+import type { Language } from './i18n'
+
+export type Tone = 'magical' | 'funny' | 'nostalgic' | 'adventure'
 
 export interface Summary {
   id: string
@@ -15,6 +17,7 @@ export interface SceneDraft {
   narrative_text: string
   visual_cue: string
   mood: string
+  image_prompt?: string | null
 }
 
 export interface Draft {
@@ -29,9 +32,11 @@ export interface Draft {
 
 export interface Story extends Summary, Draft {
   created_at: string
-  scenes: (SceneDraft & { scene_order: number })[]
+  language?: Language | null
+  scenes: (SceneDraft & { scene_order: number; image_url?: string | null })[]
 }
 
+export type Translation = Pick<Draft, 'title' | 'theme' | 'weather'> & { scenes: SceneDraft[] }
 export interface StoryInput {
   title: string
   idea: string
@@ -39,8 +44,7 @@ export interface StoryInput {
   audience: Audience
 }
 
-export const audienceNames: Record<Audience, string> = { infantil: 'Infantil', grandes: 'Para grandes' }
-export const tones: Tone[] = ['Mágico', 'Divertido', 'Nostálgico', 'Aventura']
+export const tones: Tone[] = ['magical', 'funny', 'nostalgic', 'adventure']
 
 export function displayStoryText(text: string) {
   return text.replace(/^\s*@agent1[a-z0-9]+[ \t]*[:–—-]?[ \t]*/gim, '')

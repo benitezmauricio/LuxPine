@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { ChevronDown, CircleAlert, LoaderCircle, Plus, Snowflake, Sparkles, TreePine } from 'lucide-react'
 import { canChangeApi, createStory, initialApi, listStories, loadAudiences, readStory, saveApi, saveAudiences } from './api'
 import { ConnectionDialog, CreateDialog, StoryDialog, orbTransitionMs } from './Dialogs'
+import { prepareSceneImage } from './sceneArtwork'
 import { MusicToggle } from './MusicToggle'
 import { copy, initialLanguage, LanguageContext, saveLanguage } from './i18n'
 import type { Audience, AudienceFilter, Story, StoryInput, Summary } from './stories'
@@ -42,6 +43,7 @@ export function App() {
   const closeTimer = useRef<number | undefined>(undefined)
   const opener = useRef<HTMLElement | null>(null)
   const requestedStory = useRef(new URLSearchParams(window.location.search).get('story'))
+  const storyRequests = useRef(new Map<string, Promise<Story>>())
 
   useEffect(() => {
     document.documentElement.lang = language
@@ -99,6 +101,26 @@ export function App() {
     setRetry((value) => value + 1)
   }
 
+  function prepareStory(id: string) {
+    const key = base + '/' + id
+    const requests = storyRequests.current
+    const cached = requests.get(key)
+    if (cached) return cached
+    const request = readStory(base, id, new AbortController().signal).then(story => {
+      prepareSceneImage(story, 0)
+      return story
+    }).catch(error => {
+      if (requests.get(key) === request) requests.delete(key)
+      throw error
+    })
+    requests.set(key, request)
+    if (requests.size > 8) {
+      const oldest = requests.keys().next()
+      if (!oldest.done) requests.delete(oldest.value)
+    }
+    return request
+  }
+
   async function openStory(summary: Summary, point: OrbFocus) {
     readerRequest.current?.abort()
     const controller = new AbortController()
@@ -108,7 +130,7 @@ export function App() {
     setFocus(point)
     setOverlay('reader')
     try {
-      const story = await readStory(base, summary.id, controller.signal)
+      const story = await prepareStory(summary.id)
       if (controller.signal.aborted) return
       setStoryLink(story.id)
       setReader({ story, audience: audienceOf(story.id) })
@@ -130,7 +152,7 @@ export function App() {
     const story = all.find((item) => item.id === id)
     if (story) {
       setPage(Math.floor(all.indexOf(story) / ornamentsPerPage))
-      void openStory(story, focusSphere(document.getElementById('ornament-' + story.id), story.ornament_color))
+      void openStory(story, focusSphere(document.getElementById('ornament-' + story.id)))
     } else {
       setNotice('invalidLink')
     }
@@ -141,7 +163,7 @@ export function App() {
     readerRequest.current?.abort()
     setClosing(true)
     setStoryLink(null)
-    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : orbTransitionMs
+    const delay = orbTransitionMs()
     closeTimer.current = window.setTimeout(() => {
       closeTimer.current = undefined
       setOverlay(null)
@@ -168,13 +190,14 @@ export function App() {
     }
   }
 
-  async function addStory(input: StoryInput) {
+  async function addStory(input: StoryInput, onSave: (illustrations: boolean) => void) {
     if (status !== 'live') throw new Error(t.disabled)
     const controller = new AbortController()
     writerRequest.current = controller
     try {
-      const story = await createStory(base, input, language, controller.signal)
+      const story = await createStory(base, input, language, controller.signal, onSave)
       if (controller.signal.aborted) return
+      prepareSceneImage(story, 0)
       const updated = { ...audiences, [story.id]: input.audience }
       setAudiences(updated)
       saveAudiences(base, updated)
@@ -183,7 +206,7 @@ export function App() {
       setPage(Math.floor(all.filter((item) => item.tree_slot < story.tree_slot).length / ornamentsPerPage))
       setStoryLink(story.id)
       opener.current = document.getElementById('create-ornament')
-      setFocus(focusSphere(null, story.ornament_color))
+      setFocus(focusSphere(null))
       setReader({ story, audience: input.audience })
       setOverlay('reader')
     } catch (error) {
@@ -236,7 +259,8 @@ export function App() {
       </header>
 
       <main aria-label={t.main}>
-        <WinterScene stories={visible} focus={focus} zoomed={overlay === 'reader' && !closing} onSelect={(story, point) => void openStory(story, point)}
+        <WinterScene stories={visible} focus={focus} zoomed={overlay === 'reader' && !closing}
+          onPrepare={(id) => { void prepareStory(id).catch(() => {}) }} onSelect={(story, point) => void openStory(story, point)}
           page={currentPage} pageCount={pageCount} onPage={setPage}>
           {status === 'checking' && (
             <div className="empty-scene scene-message">
@@ -268,7 +292,7 @@ export function App() {
       <MusicToggle />
       {overlay === 'connection' && <ConnectionDialog base={base} onSave={connect} onClose={() => setOverlay(null)} />}
       {overlay === 'create' && <CreateDialog onCreate={addStory} onClose={() => setOverlay(null)} />}
-      {overlay === 'reader' && focus && <StoryDialog reader={reader} focus={focus} closing={closing} onClose={closeReader} />}
+      {overlay === 'reader' && focus && <StoryDialog reader={reader} base={base} focus={focus} closing={closing} onClose={closeReader} />}
     </div>
     </LanguageContext.Provider>
   )

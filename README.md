@@ -135,6 +135,16 @@ npm.cmd --prefix frontend run dev
 
 Abrí [http://localhost:5173](http://localhost:5173). Definí `VITE_API_URL` antes de arrancar Vite para fijar la URL de la API. Si no está configurada, el frontend local usa `http://localhost:8000` por defecto y permite cambiarlo desde el indicador de conexión.
 
+## Ilustraciones por escena y traducciones
+
+La API conserva tres escenas por cuento. El generador guarda una descripción visual en inglés por escena y el lector usa la ilustración de esa escena cuando está disponible. Para activar el proveedor, configurá `IMAGE_PROVIDER=openai`, `IMAGE_BASE_URL`, `IMAGE_MODEL` y, si el servicio requiere autenticación, `IMAGE_API_KEY` en el entorno de FastAPI. Con `IMAGE_PROVIDER` vacío o en `none`, el lector usa las ilustraciones locales.
+
+El adaptador envía un `POST` a `<IMAGE_BASE_URL>/images/generations` por escena, en paralelo. Envía JSON con `model`, `prompt` y `n: 1`, más `Authorization: Bearer …` si hay clave. Espera una respuesta JSON con `data[0].url`, una **URL HTTPS pública y permanente** servida por el proveedor o por su almacenamiento durable. Si el servicio devuelve imágenes en base64 o enlaces temporarios, el adaptador del proveedor debe publicarlas en almacenamiento durable y devolver ese enlace. LuxPine guarda los enlaces en PostgreSQL. Ante cuotas, errores o al superar 12 segundos, conserva las imágenes que llegaron y usa ilustraciones locales para las escenas restantes.
+
+El arranque de Render ya ejecuta `python -m backend.app.seed`, que aplica la migración aditiva de forma idempotente. Para aplicarla sobre una base existente sin volver a correr la carga inicial, usá `python -m backend.app.migrate`. Para ilustrar un cuento anterior bajo demanda, ejecutá `python -m backend.app.regenerate_images UUID_DEL_CUENTO` con el proveedor configurado. Si faltan las descripciones visuales, ese comando usa el LLM para prepararlas. Una regeneración parcial conserva las ilustraciones que no pudo reemplazar.
+
+El botón de traducción usa `POST /api/v1/stories/{id}/translations` con `language` igual a `es` o `en`. PostgreSQL guarda el resultado por cuento e idioma. Los cuentos antiguos sin idioma guardado se clasifican según su texto para ofrecer el botón. El lector conserva el original y permite volver a él.
+
 ## Agente Fetch.ai / ASI:One
 
 1. Definí una `LUXPINE_AGENT_SEED` privada y estable para conservar la dirección del agente. En local podés dejarla vacía. En ese caso, uAgents guarda y reutiliza la identidad en `private_keys.json`, excluido de Git.

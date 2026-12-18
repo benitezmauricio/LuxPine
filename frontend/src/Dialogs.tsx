@@ -1,16 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Check, LoaderCircle, Plug, Sparkles, X } from 'lucide-react'
-import { apiAddress } from './api'
-import { useCopy } from './i18n'
+import { apiAddress, translateStory } from './api'
+import { LanguageContext, useCopy } from './i18n'
+import { prepareSceneImage, scenePanel, storyArt } from './sceneArtwork'
+import { storyLabel } from './storyLabels'
 import { displayStoryText, tones } from './stories'
-import type { Audience, Story, StoryInput, Tone } from './stories'
+import type { Audience, Story, StoryInput, Tone, Translation } from './stories'
 import { orbStyle, safeColor } from './WinterScene'
 import type { OrbFocus } from './WinterScene'
-import storyArt from './assets/story-scenes.png'
 
 const audiences: Audience[] = ['infantil', 'grandes']
-const artworkPanels = [[0, 312], [312, 310], [622, 319]]
 
 function Dialog({ children, title, onClose, className = '', locked = false }: {
   children: ReactNode; title: string; onClose: () => void; className?: string; locked?: boolean
@@ -63,25 +63,29 @@ export function ConnectionDialog({ base, onSave, onClose }: { base: string; onSa
   )
 }
 
-export function CreateDialog({ onCreate, onClose }: { onCreate: (input: StoryInput) => Promise<void>; onClose: () => void }) {
+export function CreateDialog({ onCreate, onClose }: {
+  onCreate: (input: StoryInput, onSave: (illustrations: boolean) => void) => Promise<void>; onClose: () => void
+}) {
   const t = useCopy()
   const [title, setTitle] = useState('')
   const [idea, setIdea] = useState('')
-  const [tone, setTone] = useState<Tone>('Mágico')
+  const [tone, setTone] = useState<Tone>('magical')
   const [audience, setAudience] = useState<Audience>('infantil')
-  const [pending, setPending] = useState(false)
+  const [phase, setPhase] = useState<'writing' | 'illustrating' | 'saving' | null>(null)
+  const pending = phase !== null
   const [error, setError] = useState(false)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!idea.trim() || pending) return
-    setPending(true)
+    setPhase('writing')
     setError(false)
     try {
-      await onCreate({ title: title.trim(), idea: idea.trim(), tone, audience })
+      await onCreate({ title: title.trim(), idea: idea.trim(), tone, audience },
+        illustrations => setPhase(illustrations ? 'illustrating' : 'saving'))
     } catch {
       setError(true)
-      setPending(false)
+      setPhase(null)
     }
   }
 
@@ -112,21 +116,31 @@ export function CreateDialog({ onCreate, onClose }: { onCreate: (input: StoryInp
         {error && <p className="form-error" role="alert">{t.writeError}</p>}
         <button className="button-gold" type="submit" disabled={pending || !idea.trim()}>
           {pending ? <LoaderCircle size={18} className="spin" /> : <Sparkles size={18} />}
-          {pending ? t.writing : t.hang}
+          {t.hang}
         </button>
+        {phase && <p className="dialog-progress" role="status">{t[phase]}</p>}
       </form>
     </Dialog>
   )
 }
 
-export const orbTransitionMs = 780
+export function orbTransitionMs() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0
+  return window.matchMedia('(max-width: 768px)').matches ? 260 : 500
+}
 
-export function StoryDialog({ reader, focus, closing, onClose }: {
-  reader: { story: Story; audience: Audience } | null; focus: OrbFocus; closing: boolean; onClose: () => void
+export function StoryDialog({ reader, base, focus, closing, onClose }: {
+  reader: { story: Story; audience: Audience } | null; base: string; focus: OrbFocus; closing: boolean; onClose: () => void
 }) {
   const t = useCopy()
   const dialog = useRef<HTMLDialogElement>(null)
   const [entered, setEntered] = useState(false)
+  const [transitioning, setTransitioning] = useState(true)
+  useEffect(() => {
+    if (!entered) return
+    const timer = window.setTimeout(() => setTransitioning(false), orbTransitionMs())
+    return () => window.clearTimeout(timer)
+  }, [entered])
   useEffect(() => {
     const element = dialog.current!
     element.showModal()
@@ -142,53 +156,110 @@ export function StoryDialog({ reader, focus, closing, onClose }: {
   }, [])
 
   return (
-    <dialog ref={dialog} aria-label={reader ? displayStoryText(reader.story.title) : t.opening}
-      className={'story-portal' + (entered && !closing ? ' is-open' : '')}
-      style={{ ...orbStyle(focus), '--orb-duration': orbTransitionMs + 'ms' } as CSSProperties}
+    <dialog ref={dialog} aria-label={reader ? undefined : t.opening} aria-labelledby={reader ? 'story-reader-title' : undefined}
+      className={'story-portal' + (entered && !closing ? ' is-open' : '') + (transitioning || closing ? ' is-transitioning' : '')}
+      style={orbStyle(focus)}
       onCancel={(event) => { event.preventDefault(); onClose() }}>
       <div className="portal-interior">
         {reader
-          ? <StoryReader key={reader.story.id} {...reader} onClose={onClose} />
+          ? <StoryReader key={reader.story.id} {...reader} base={base} onClose={onClose} />
           : <div className="portal-loading" role="status"><LoaderCircle className="spin" size={24} /> {t.opening}</div>}
+        <button type="button" className="icon-button portal-close" aria-label={t.close} onClick={onClose} disabled={closing}><X size={22} /></button>
       </div>
-      <div className="portal-glass" aria-hidden="true" />
-      <button type="button" className="icon-button portal-close" aria-label={t.close} onClick={onClose} disabled={closing}><X size={22} /></button>
     </dialog>
   )
 }
 
-function StoryReader({ story, audience, onClose }: { story: Story; audience: Audience; onClose: () => void }) {
+function SceneArt({ story, index, description }: { story: Story; index: number; description: string }) {
+  const [failed, setFailed] = useState(false)
+  const url = story.scenes[index].image_url
+  if (url && !failed) {
+    return <img className="reader-art" src={url} alt={description} onError={() => setFailed(true)} />
+  }
+  return (
+    <svg className="reader-art" role="img" aria-label={description}
+      viewBox={scenePanel(story, index)} preserveAspectRatio="xMidYMid slice">
+      <image href={storyArt} width={1672} height={941} />
+    </svg>
+  )
+}
+
+function StoryReader({ story, base, audience, onClose }: { story: Story; base: string; audience: Audience; onClose: () => void }) {
   const t = useCopy()
+  const language = useContext(LanguageContext)
   const [index, setIndex] = useState(0)
+  const [translation, setTranslation] = useState<Translation | null>(null)
+  const [showTranslation, setShowTranslation] = useState(false)
+  const [translationError, setTranslationError] = useState(false)
+  const [translating, setTranslating] = useState(false)
+  const translationRequest = useRef<AbortController | null>(null)
   const scrollArea = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => { if (scrollArea.current) scrollArea.current.scrollTop = 0 }, [index])
-  const scene = story.scenes[index]
+  useLayoutEffect(() => { if (scrollArea.current) scrollArea.current.scrollTop = 0 }, [index, showTranslation])
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      prepareSceneImage(story, 1)
+      prepareSceneImage(story, 2)
+    }, orbTransitionMs())
+    return () => {
+      window.clearTimeout(timer)
+      translationRequest.current?.abort()
+    }
+  }, [story])
+  const reading = showTranslation && translation ? translation : story
+  const scene = reading.scenes[index]
   const last = index === story.scenes.length - 1
   const palette = {
     '--scene-ink': safeColor(story.palette[0] || '#152b39'),
     '--scene-light': safeColor(story.palette[1] || story.ornament_color),
   } as CSSProperties
-  const [panelTop, panelHeight] = artworkPanels[(story.tree_slot - 1 + index) % artworkPanels.length]
+  async function toggleTranslation() {
+    if (translation) {
+      setShowTranslation(!showTranslation)
+      return
+    }
+    const controller = new AbortController()
+    translationRequest.current = controller
+    setTranslationError(false)
+    setTranslating(true)
+    try {
+      const translated = await translateStory(base, story.id, language, controller.signal)
+      if (controller.signal.aborted) return
+      setTranslation(translated)
+      setShowTranslation(true)
+    } catch {
+      if (!controller.signal.aborted) setTranslationError(true)
+    } finally {
+      if (!controller.signal.aborted) setTranslating(false)
+    }
+  }
   return (
     <div className="reader" style={palette} onKeyDown={(event) => {
       if (event.key === 'ArrowLeft' && index > 0) setIndex(index - 1)
       if (event.key === 'ArrowRight' && !last) setIndex(index + 1)
     }}>
-      <svg className="reader-art" role="img" aria-label={displayStoryText(scene.visual_cue)}
-        viewBox={`0 ${panelTop} 1672 ${panelHeight}`} preserveAspectRatio="xMidYMid slice">
-        <image href={storyArt} width={1672} height={941} />
-      </svg>
+      <SceneArt key={index} story={story} index={index} description={displayStoryText(scene.visual_cue)} />
       <section className="reader-sheet">
         <div className="reader-scroll" ref={scrollArea} tabIndex={0}>
           <div className="reader-titles">
-            <span className="story-tag">{t[audience]} <span aria-hidden="true">·</span> {displayStoryText(story.theme)}</span>
-            <h2>{displayStoryText(story.title)}</h2>
+            <span className="story-tag">{t[audience]} <span aria-hidden="true">·</span> {storyLabel(displayStoryText(reading.theme), language)}</span>
+            <h2 id="story-reader-title">{displayStoryText(reading.title)}</h2>
           </div>
           <div className="reader-content" aria-live="polite">
-            <div className="scene-heading"><span>{t.scene(index + 1, story.scenes.length)}</span><span>{displayStoryText(scene.mood)}</span></div>
+            <div className="scene-heading">
+              <span>{t.scene(index + 1, story.scenes.length)}</span>
+              <span>{storyLabel(displayStoryText(reading.weather), language)} · {storyLabel(displayStoryText(scene.mood), language)}</span>
+            </div>
             <p className="scene-text">{displayStoryText(scene.narrative_text)}</p>
           </div>
         </div>
+        {story.language && story.language !== language && (
+          <div className="reader-translation">
+            <button type="button" className="button-muted" disabled={translating} onClick={() => void toggleTranslation()}>
+              {translating ? t.translating : showTranslation ? t.original : t.translate}
+            </button>
+            {translationError && <p role="alert">{t.translationError}</p>}
+          </div>
+        )}
         <nav className="reader-nav" aria-label={t.scenes}>
           <button className="button-muted" type="button" disabled={index === 0} onClick={() => setIndex(index - 1)}><ArrowLeft size={16} /> {t.previous}</button>
           <div className="scene-dots">

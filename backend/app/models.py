@@ -2,7 +2,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text, UniqueConstraint, func
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -22,6 +22,8 @@ class Story(Base):
     author_name: Mapped[str | None] = mapped_column(String(100))
     prompt_seed: Mapped[str | None] = mapped_column(Text)
     source: Mapped[str] = mapped_column(String(7))
+    language: Mapped[str | None] = mapped_column(String(2))
+    translations: Mapped[dict | None] = mapped_column(JSONB)
     ornament_color: Mapped[str] = mapped_column(String(40))
     tree_slot: Mapped[int] = mapped_column(unique=True)
     theme: Mapped[str] = mapped_column(String(100))
@@ -52,4 +54,6 @@ class StoryScene(Base):
     narrative_text: Mapped[str] = mapped_column(Text)
     visual_cue: Mapped[str] = mapped_column(String(240))
     mood: Mapped[str] = mapped_column(String(80))
+    image_prompt: Mapped[str | None] = mapped_column(Text)
+    image_url: Mapped[str | None] = mapped_column(Text)
     story: Mapped[Story] = relationship(back_populates="scenes")

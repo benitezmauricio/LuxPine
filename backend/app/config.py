@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     llm_api_key: SecretStr | None = None
     llm_base_url: str = ""
     llm_model: str = ""
+    image_provider: str = ""
+    image_api_key: SecretStr | None = None
+    image_base_url: str = ""
+    image_model: str = ""
     nebius_api_key: SecretStr | None = None
     nebius_model: str = DEFAULT_NEBIUS_MODEL
     allowed_origins: Annotated[list[str], NoDecode] = [LOCAL_FRONTEND]

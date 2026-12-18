@@ -13,7 +13,7 @@ const branchPositions = [
 ] as const
 
 export const ornamentsPerPage = branchPositions.length
-export type OrbFocus = { x: number; y: number; radius: number; color: string }
+export type OrbFocus = { x: number; y: number }
 
 const snowflakes = Array.from({ length: 42 }, (_, index) => ({
   x: (index * 37.91 + 11) % 100,
@@ -75,18 +75,16 @@ export function safeColor(color: string, fallback = '#dca954') {
   return CSS.supports('color', color) ? color : fallback
 }
 
-export function focusSphere(element: HTMLElement | null, color: string): OrbFocus {
+export function focusSphere(element: HTMLElement | null): OrbFocus {
   const rect = element?.querySelector('.ornament-glass')?.getBoundingClientRect()
-  if (rect) return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, radius: rect.width / 2, color: safeColor(color) }
-  return { x: window.innerWidth / 2, y: window.innerHeight * 0.48, radius: 14, color: safeColor(color) }
+  if (rect) return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+  return { x: window.innerWidth / 2, y: window.innerHeight * 0.48 }
 }
 
 export function orbStyle(focus: OrbFocus) {
   return {
     '--orb-x': focus.x + 'px',
     '--orb-y': focus.y + 'px',
-    '--orb-radius': focus.radius + 'px',
-    '--orb-color': focus.color,
   } as CSSProperties
 }
 
@@ -95,13 +93,14 @@ interface SceneProps {
   focus: OrbFocus | null
   zoomed: boolean
   onSelect: (story: Summary, focus: OrbFocus) => void
+  onPrepare: (id: string) => void
   page: number
   pageCount: number
   onPage: (page: number) => void
   children?: ReactNode
 }
 
-export function WinterScene({ stories, focus, zoomed, onSelect, page, pageCount, onPage, children }: SceneProps) {
+export function WinterScene({ stories, focus, zoomed, onSelect, onPrepare, page, pageCount, onPage, children }: SceneProps) {
   const t = useCopy()
   return (
     <section className="winter-frame" aria-label={t.tree}>
@@ -134,7 +133,8 @@ export function WinterScene({ stories, focus, zoomed, onSelect, page, pageCount,
                   } as CSSProperties
                   return (
                     <button className="ornament-button" id={'ornament-' + story.id} key={story.id} style={style} type="button"
-                      onClick={(event) => onSelect(story, focusSphere(event.currentTarget, story.ornament_color))} aria-label={t.read(title)}>
+                      onFocus={() => onPrepare(story.id)} onPointerEnter={(event) => { if (event.pointerType === 'mouse') onPrepare(story.id) }}
+                      onClick={(event) => onSelect(story, focusSphere(event.currentTarget))} aria-label={t.read(title)}>
                       <span aria-hidden="true" className="ornament-glass" />
                       <span className="ornament-title" aria-hidden="true">{title}</span>
                     </button>
