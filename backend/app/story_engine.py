@@ -1,4 +1,5 @@
 import logging
+import re
 
 from openai import OpenAI, OpenAIError
 from pydantic import ValidationError
@@ -8,6 +9,31 @@ from .schemas import SceneDraft, StoryDraft, StorySuggestion, StorySuggestionReq
 
 logger = logging.getLogger(__name__)
 NEBIUS_BASE_URL = "https://api.studio.nebius.com/v1/"
+ADULT_AUDIENCE = re.compile(
+    r"^(?:Título sugerido: .*?\. )?(?:Tono: [^.]+\. )?Público: Para grandes(?:\. |\.$|$)",
+    re.IGNORECASE,
+)
+SYSTEM_PROMPT = (
+    "Escribís cuentos navideños en español. "
+    "Devolvé solo JSON válido con title, ornament_color, theme, weather, "
+    "palette (lista de colores hex), character y scenes (exactamente tres "
+    "objetos con narrative_text, visual_cue y mood). En modo twist, "
+    "proponé un giro sorpresivo; en modo complete, cerrá el cuento. "
+    "Elegí el mood de cada escena según la premisa y el tono solicitado. "
+    "La primera escena puede ser irónica, cómica, caótica o melancólica si la idea lo pide. "
+    "No impongas un ánimo esperanzado al comienzo."
+)
+CHILDREN_PROMPT = (
+    "Público Infantil: usá un tono tierno y lenguaje apto para niños. "
+    "Conservá la idea central y adaptá los detalles que requieran un tratamiento infantil."
+)
+ADULT_PROMPT = (
+    "Público Para grandes: respetá los elementos centrales de la premisa, incluidos personajes, "
+    "situaciones y tono. Conservá la sátira, el humor ácido o la comedia cuando formen parte de la idea. "
+    "Podés narrar situaciones cotidianas de adultos, como un personaje pasado de copas o desvelado, "
+    "sin contenido explícito. No conviertas la premisa en un cuento infantil ni sustituyas "
+    "su conflicto o su humor por una moraleja."
+)
 
 
 def demo_story(request: StorySuggestionRequest) -> StoryDraft:
@@ -50,6 +76,7 @@ def suggest_story(request: StorySuggestionRequest) -> StorySuggestion:
         base_url = (settings.llm_base_url.strip() if llm_key else "") or NEBIUS_BASE_URL
         model = settings.llm_model.strip() or settings.nebius_model.strip() or DEFAULT_NEBIUS_MODEL
         generation_mode = "nebius" if base_url.rstrip("/") == NEBIUS_BASE_URL.rstrip("/") else "llm"
+        audience_prompt = ADULT_PROMPT if ADULT_AUDIENCE.match(request.idea) else CHILDREN_PROMPT
         try:
             with OpenAI(base_url=base_url, api_key=key, timeout=20, max_retries=1) as client:
                 completion = client.chat.completions.create(
@@ -57,13 +84,7 @@ def suggest_story(request: StorySuggestionRequest) -> StorySuggestion:
                     messages=[
                         {
                             "role": "system",
-                            "content": (
-                                "Escribís cuentos navideños en español, aptos para familias. "
-                                "Devolvé solo JSON válido con title, ornament_color, theme, weather, "
-                                "palette (lista de colores hex), character y scenes (exactamente tres "
-                                "objetos con narrative_text, visual_cue y mood). En modo twist, "
-                                "proponé un giro sorpresivo; en modo complete, cerrá el cuento."
-                            ),
+                            "content": f"{SYSTEM_PROMPT}\n{audience_prompt}",
                         },
                         {"role": "user", "content": request.model_dump_json()},
                     ],
