@@ -1,5 +1,6 @@
 import type { Audience, Draft, Story, StoryInput, Summary, Translation } from './stories'
 import type { Language } from './i18n'
+import { ApiHttpError, retryWhileWaking } from './apiRetry'
 
 const API_KEY = 'luxpine:api-url'
 const LOCAL_API = 'http://localhost:8000'
@@ -57,12 +58,16 @@ async function request<T>(base: string, path: string, signal: AbortSignal, body?
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
     ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
   })
-  if (!response.ok) throw new Error('La API respondió con un error (' + response.status + ').')
+  if (!response.ok) throw new ApiHttpError(response.status)
   return response.json() as Promise<T>
 }
 
 export async function listStories(base: string, signal: AbortSignal): Promise<Summary[]> {
-  const result = await request<Summary[]>(base, '', signal, undefined, 75_000)
+  const address = apiAddress(base)
+  const result = await retryWhileWaking(
+    timeout => request<Summary[]>(address, '', signal, undefined, timeout),
+    signal,
+  )
   if (!Array.isArray(result)) throw new Error('La API no devolvió una lista de cuentos.')
   return result
 }

@@ -47,6 +47,13 @@ export function App() {
   const requestedStory = useRef(new URLSearchParams(window.location.search).get('story'))
   const storyRequests = useRef(new Map<string, Promise<Story>>())
 
+  const retryConnection = useCallback(() => {
+    setElapsed(0)
+    setStatus('checking')
+    setNotice('')
+    setRetry(value => value + 1)
+  }, [])
+
   function changeLanguage(value: Language) {
     setLanguage(value)
     saveLanguage(value)
@@ -79,15 +86,37 @@ export function App() {
 
   useEffect(() => {
     const controller = new AbortController()
-    listStories(base, controller.signal).then((items) => {
+    queueMicrotask(() => {
       if (controller.signal.aborted) return
-      setApiStories(items)
-      setStatus('live')
-    }).catch(() => {
-      if (!controller.signal.aborted) setStatus('unavailable')
+      void listStories(base, controller.signal).then(items => {
+        if (controller.signal.aborted) return
+        setApiStories(items)
+        setStatus('live')
+      }).catch(() => {
+        if (!controller.signal.aborted) setStatus('unavailable')
+      })
     })
     return () => controller.abort()
   }, [base, retry])
+
+  useEffect(() => {
+    if (status !== 'unavailable') return
+    let reconnecting = false
+    function reconnect() {
+      if (reconnecting) return
+      reconnecting = true
+      retryConnection()
+    }
+    function onVisibilityChange() {
+      if (document.visibilityState === 'visible' && navigator.onLine) reconnect()
+    }
+    window.addEventListener('online', reconnect)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      window.removeEventListener('online', reconnect)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [retryConnection, status])
 
   useEffect(() => () => {
     readerRequest.current?.abort()
@@ -112,13 +141,6 @@ export function App() {
     retryConnection()
     setPage(0)
     setOverlay(null)
-  }
-
-  function retryConnection() {
-    setElapsed(0)
-    setStatus('checking')
-    setNotice('')
-    setRetry((value) => value + 1)
   }
 
   function prepareStory(id: string) {
