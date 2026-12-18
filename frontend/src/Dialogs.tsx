@@ -2,7 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Check, LoaderCircle, Plug, Sparkles, X } from 'lucide-react'
 import { apiAddress, translateStory } from './api'
-import { LanguageContext, useCopy } from './i18n'
+import { LanguageContext, originalLanguageLabel, useCopy } from './i18n'
 import type { Language } from './i18n'
 import { LanguageSwitch } from './LanguageSwitch'
 import { prepareSceneImage, scenePanel, storyArt } from './sceneArtwork'
@@ -237,7 +237,7 @@ function StoryReader({ story, base, audience, closing, onClose, onTranslated }: 
         <div className="reader-scroll" ref={scrollArea} tabIndex={0}>
           <div className="reader-titles">
             <span className="story-tag">{t[audience]} <span aria-hidden="true">·</span> {storyLabel(displayStoryText(reading.theme), language)}</span>
-            {original && <p className="reader-origin">{translation ? t.translatedFrom(original) : t.original(original)}</p>}
+            {original && <p className="reader-origin">{originalLanguageLabel(original, language, Boolean(translation))}</p>}
             <h2 id="story-reader-title">{displayStoryText(reading.title)}</h2>
           </div>
           <div className="reader-content" aria-live="polite">

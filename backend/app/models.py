@@ -23,6 +23,7 @@ class Story(Base):
     prompt_seed: Mapped[str | None] = mapped_column(Text)
     source: Mapped[str] = mapped_column(String(7))
     language: Mapped[str | None] = mapped_column(String(2))
+    audience: Mapped[str | None] = mapped_column(String(6))
     translations: Mapped[dict | None] = mapped_column(JSONB)
     ornament_color: Mapped[str] = mapped_column(String(40))
     tree_slot: Mapped[int] = mapped_column(unique=True)

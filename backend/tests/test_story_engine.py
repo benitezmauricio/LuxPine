@@ -1,0 +1,78 @@
+import json
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import patch
+
+import httpx
+from openai import APIStatusError
+from pydantic import SecretStr
+
+from backend.app import story_engine
+from backend.app.schemas import StorySuggestionRequest
+
+
+class StoryEngineTests(TestCase):
+    def setUp(self):
+        self.request = StorySuggestionRequest(
+            idea="A neighbor finds a map. " * 28 + "He follows it to a lantern.",
+            mode="complete", language="en", audience="adults", tone="adventure",
+        )
+
+    def test_demo_keeps_long_premise_and_shortens_at_word_boundary(self):
+        short = story_engine.demo_story(self.request)
+        self.assertIn(self.request.idea, short.scenes[0].narrative_text)
+        self.assertEqual(short.theme, "Christmas adventure")
+
+        idea = "a snow-covered lantern " * 42 + "at the end"
+        long = story_engine.demo_story(self.request.model_copy(update={"idea": idea}))
+        excerpt = long.scenes[0].narrative_text.split("idea: ")[1].removesuffix(".")
+        self.assertTrue(excerpt.endswith("…"))
+        self.assertLessEqual(len(excerpt), 800)
+        self.assertTrue(idea.startswith(excerpt[:-1] + " "))
+
+    def test_invalid_optional_art_does_not_force_demo(self):
+        payload = story_engine.demo_story(self.request).model_dump()
+        payload["scenes"][0]["image_prompt"] = "x" * 1001
+        with patch.object(story_engine, "complete_json", return_value=(json.dumps(payload), "llm")) as provider:
+            draft = story_engine.suggest_story(self.request)
+
+        self.assertEqual(draft.generation_mode, "llm")
+        self.assertEqual(len(draft.scenes), 3)
+        self.assertIsNone(draft.scenes[0].image_prompt)
+        self.assertGreater(provider.call_args.kwargs["max_tokens"], 2200)
+        self.assertEqual(json.loads(provider.call_args.args[1])["idea"], self.request.idea)
+
+    def test_failure_logs_distinguish_http_json_validation_and_missing_key(self):
+        bad_scenes = story_engine.demo_story(self.request).model_dump()
+        bad_scenes["scenes"] = bad_scenes["scenes"][:2]
+        response = httpx.Response(429, request=httpx.Request("POST", "https://example.test"))
+        cases = [
+            (APIStatusError("fake sensitive provider response", response=response, body=None), "status=429"),
+            (("broken JSON", "llm"), "reason=invalid_json"),
+            ((json.dumps(bad_scenes), "llm"), "scenes:too_short"),
+            (story_engine.StoryProviderUnavailable(), "reason=missing_provider_key"),
+        ]
+        for result, expected in cases:
+            with self.subTest(expected=expected), self.assertLogs(story_engine.logger, level="WARNING") as logs:
+                if isinstance(result, Exception):
+                    provider = patch.object(story_engine, "complete_json", side_effect=result)
+                else:
+                    provider = patch.object(story_engine, "complete_json", return_value=result)
+                with provider:
+                    draft = story_engine.suggest_story(self.request)
+                self.assertEqual(draft.generation_mode, "demo")
+                self.assertIn(expected, logs.output[-1])
+                self.assertNotIn("fake sensitive provider response", logs.output[-1])
+                self.assertNotIn(self.request.idea, logs.output[-1])
+
+    def test_provider_token_limit_is_reported_before_json_validation(self):
+        settings = SimpleNamespace(llm_api_key=SecretStr("fake-test-key"), llm_base_url="https://example.test",
+                                   llm_model="test-model", nebius_api_key=None, nebius_model="")
+        with patch.object(story_engine, "get_settings", return_value=settings), patch.object(story_engine, "OpenAI") as sdk:
+            sdk.return_value.__enter__.return_value.chat.completions.create.return_value = SimpleNamespace(
+                choices=[SimpleNamespace(finish_reason="length", message=SimpleNamespace(content='{"title":'))]
+            )
+            with self.assertLogs(story_engine.logger, level="WARNING") as logs:
+                draft = story_engine.suggest_story(self.request)
+        self.assertEqual(draft.generation_mode, "demo")
+        self.assertIn("reason=token_limit", logs.output[-1])

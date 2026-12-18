@@ -60,7 +60,8 @@ def list_stories(session: DatabaseSession) -> list[StorySummary]:
         "en", Story.translations["en"]["title"].astext,
     )).label("translated_titles")
     stories = session.execute(select(
-        Story.id, Story.title, Story.author_name, Story.ornament_color, Story.tree_slot, Story.source, translated_titles,
+        Story.id, Story.title, Story.author_name, Story.ornament_color, Story.tree_slot, Story.source, Story.audience,
+        translated_titles,
     ).order_by(Story.tree_slot)).mappings()
     return [StorySummary.model_validate(story) for story in stories]
 

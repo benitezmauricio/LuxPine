@@ -1,7 +1,9 @@
+import json
 import logging
 import re
+from textwrap import shorten
 
-from openai import OpenAI, OpenAIError
+from openai import APIStatusError, OpenAI, OpenAIError
 from pydantic import BaseModel, Field, ValidationError
 
 from .config import DEFAULT_NEBIUS_MODEL, get_settings
@@ -11,6 +13,8 @@ from .schemas import (
 
 logger = logging.getLogger(__name__)
 NEBIUS_BASE_URL = "https://api.studio.nebius.com/v1/"
+STORY_MAX_TOKENS = 3600
+DEMO_PREMISE_LENGTH = 800
 ADULT_AUDIENCE = re.compile(
     r"^(?:Título sugerido: .*?\. )?(?:Tono: [^.]+\. )?Público: Para grandes(?:\. |\.$|$)",
     re.IGNORECASE,
@@ -18,7 +22,11 @@ ADULT_AUDIENCE = re.compile(
 SYSTEM_PROMPT = (
     "Devolvé solo JSON válido con title, ornament_color, theme, weather, "
     "palette (lista de colores hex), character y scenes (exactamente tres "
-    "objetos con narrative_text, visual_cue, mood e image_prompt). En modo twist, "
+    "objetos con narrative_text, visual_cue, mood e image_prompt). Todos los campos son cadenas, "
+    "salvo palette y scenes. Usá títulos de hasta 160 caracteres, theme y weather de hasta 100, "
+    "character de hasta 160 y entre uno y seis colores hex en palette. Para cada escena, escribí "
+    "narrative_text de hasta 900 caracteres, visual_cue de hasta 180, mood de hasta 60 e image_prompt "
+    "de hasta 350. En modo twist, "
     "proponé un giro sorpresivo; en modo complete, cerrá el cuento. "
     "Elegí el mood de cada escena según la premisa y el tono solicitado. "
     "La primera escena puede ser irónica, cómica, caótica o melancólica si la idea lo pide. "
@@ -47,6 +55,12 @@ TONE_PROMPTS = {
 }
 LEGACY_TONES = {"mágico": "magical", "divertido": "funny", "nostálgico": "nostalgic", "aventura": "adventure"}
 LEGACY_TONE = re.compile(r"^(?:Título sugerido: .*?\. )?Tono: ([^.]+)\.", re.IGNORECASE)
+TONE_THEMES = {
+    "magical": ("magia navideña", "Christmas magic"),
+    "funny": ("comedia navideña", "Christmas comedy"),
+    "nostalgic": ("nostalgia navideña", "Christmas nostalgia"),
+    "adventure": ("aventura navideña", "Christmas adventure"),
+}
 DEMO_IMAGE_PROMPTS = (
     "A girl in a red wool coat crosses a snowy village square by a golden lantern, wide winter dusk view.",
     "A close view of an illuminated bell tower at night as a tiny golden spark awakens above the bell.",
@@ -58,12 +72,17 @@ class StoryProviderUnavailable(RuntimeError):
     pass
 
 
+class IncompleteCompletion(OpenAIError):
+    pass
+
+
 class ImagePrompts(BaseModel):
     prompts: list[str] = Field(min_length=3, max_length=3)
 
 
 def demo_story(request: StorySuggestionRequest) -> StoryDraft:
-    idea = request.idea[:240]
+    idea = shorten(request.idea, width=DEMO_PREMISE_LENGTH, placeholder="…")
+    theme_es, theme_en = TONE_THEMES.get(request.tone, ("amistad", "friendship"))
     if request.language == "en":
         title = "The Bell That Held a Star" if request.mode == "twist" else "The Last Lantern"
         discovery = (
@@ -77,7 +96,7 @@ def demo_story(request: StorySuggestionRequest) -> StoryDraft:
         return StoryDraft(
             title=title,
             ornament_color="#F3B65A",
-            theme="friendship",
+            theme=theme_en,
             weather="light snowfall",
             palette=["#192841", "#F3B65A", "#F5F0E3"],
             character="a girl collecting lanterns",
@@ -103,7 +122,7 @@ def demo_story(request: StorySuggestionRequest) -> StoryDraft:
     return StoryDraft(
         title=title,
         ornament_color="#F3B65A",
-        theme="amistad",
+        theme=theme_es,
         weather="nevada suave",
         palette=["#192841", "#F3B65A", "#F5F0E3"],
         character="una niña que recoge faroles",
@@ -139,8 +158,27 @@ def complete_json(system: str, user: str, *, max_tokens: int) -> tuple[str, str]
             response_format={"type": "json_object"},
             max_tokens=max_tokens,
         )
-    content = completion.choices[0].message.content if completion.choices else None
-    return content or "", mode
+    if not completion.choices:
+        raise IncompleteCompletion("no_choices")
+    choice = completion.choices[0]
+    if choice.finish_reason == "length":
+        raise IncompleteCompletion("token_limit")
+    if choice.finish_reason == "content_filter":
+        raise IncompleteCompletion("content_filter")
+    if not choice.message.content:
+        raise IncompleteCompletion("empty_content")
+    return choice.message.content, mode
+
+
+def parse_story_draft(content: str) -> StoryDraft:
+    payload = json.loads(content)
+    if isinstance(payload, dict) and isinstance(payload.get("scenes"), list):
+        for scene in payload["scenes"]:
+            if isinstance(scene, dict) and "image_prompt" in scene:
+                prompt = scene["image_prompt"]
+                if not isinstance(prompt, str) or not 1 <= len(prompt.strip()) <= 1000:
+                    scene["image_prompt"] = None
+    return StoryDraft.model_validate(payload)
 
 
 def suggest_story(request: StorySuggestionRequest) -> StorySuggestion:
@@ -156,16 +194,27 @@ def suggest_story(request: StorySuggestionRequest) -> StorySuggestion:
     )
     system = "\n".join((language_prompt, SYSTEM_PROMPT, audience_prompt, TONE_PROMPTS.get(tone or "", "")))
     try:
-        content, mode = complete_json(system, request.model_dump_json(exclude_none=True), max_tokens=2200)
-        draft = StoryDraft.model_validate_json(content)
+        content, mode = complete_json(system, request.model_dump_json(exclude_none=True), max_tokens=STORY_MAX_TOKENS)
+        draft = parse_story_draft(content)
         if len({scene.image_prompt for scene in draft.scenes if scene.image_prompt}) != 3:
             logger.warning("El proveedor LLM no entregó tres prompts visuales distintos.")
         # Preserve a valid story even if the provider omitted its visual prompts.
         return StorySuggestion(**draft.model_dump(), generation_mode=mode)
     except StoryProviderUnavailable:
-        pass
-    except (OpenAIError, ValidationError):
-        logger.warning("El proveedor LLM no entregó un cuento válido. Se usará el modo demo.")
+        logger.warning("story_fallback mode=demo reason=missing_provider_key")
+    except IncompleteCompletion as error:
+        logger.warning("story_fallback mode=demo reason=%s exception=%s", error.args[0], type(error).__name__)
+    except APIStatusError as error:
+        logger.warning("story_fallback mode=demo reason=provider_http exception=%s status=%d",
+                       type(error).__name__, error.status_code)
+    except OpenAIError as error:
+        logger.warning("story_fallback mode=demo reason=provider_request exception=%s", type(error).__name__)
+    except json.JSONDecodeError as error:
+        logger.warning("story_fallback mode=demo reason=invalid_json line=%d column=%d", error.lineno, error.colno)
+    except ValidationError as error:
+        issues = error.errors(include_input=False, include_context=False, include_url=False)
+        details = ", ".join(f"{'.'.join(map(str, issue['loc']))}:{issue['type']}" for issue in issues[:6])
+        logger.warning("story_fallback mode=demo reason=validation_failed count=%d fields=%s", error.error_count(), details)
 
     return StorySuggestion(**demo_story(request).model_dump(), generation_mode="demo")
 

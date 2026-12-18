@@ -3,7 +3,7 @@ import type { Language } from './i18n'
 const labels = [
   ['Aventura navideña', 'Christmas adventure'], ['comedia navideña', 'Christmas comedy'],
   ['fantasía navideña', 'Christmas fantasy'], ['misterio navideño', 'Christmas mystery'],
-  ['magia navideña', 'Christmas magic'], ['drama navideño', 'Christmas drama'],
+  ['magia navideña', 'Christmas magic'], ['drama navideño', 'Christmas drama'], ['nostalgia navideña', 'Christmas nostalgia'],
   ['amistad', 'friendship'], ['generosidad', 'generosity'], ['comunidad', 'community'],
   ['nevada suave', 'light snowfall'], ['noche despejada', 'clear night'],
   ['viento frío', 'cold wind'], ['llovizna de verano', 'summer drizzle'],

@@ -3,6 +3,7 @@ import logging
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
+from unicodedata import combining, normalize
 from urllib.error import URLError
 
 from dotenv import load_dotenv
@@ -18,7 +19,7 @@ from uagents_core.contrib.protocols.chat import (
 from uagents_core.registration import AgentverseConnectRequest, RegistrationRequest
 
 from .app.config import ENV_FILE
-from .app.schemas import StoryLanguage
+from .app.schemas import StoryAudience, StoryLanguage, StoryTone
 
 LOCAL_API_URL = "http://127.0.0.1:8000"
 PUBLIC_TREE_URL = "https://luxpine.vercel.app"
@@ -32,6 +33,18 @@ ENGLISH_WORDS = set(
     "the a an and in on with about of to for is was were this that please "
     "story christmas santa snow tree write make create tell".split()
 )
+AUDIENCE_TERMS: dict[str, StoryAudience] = {
+    "para grandes": "adults", "adultos": "adults", "for adults": "adults", "adults": "adults",
+    "para ninos": "kids", "infantil": "kids", "for kids": "kids", "kids": "kids",
+}
+TONE_TERMS: dict[str, StoryTone] = {
+    "aventura": "adventure", "adventure": "adventure",
+    "graciosa": "funny", "comica": "funny", "humor": "funny", "funny": "funny",
+    "nostalgica": "nostalgic", "melancolica": "nostalgic", "nostalgic": "nostalgic",
+    "magica": "magical", "magical": "magical",
+}
+AUDIENCE_HINT = re.compile(r"\b(?:" + "|".join(AUDIENCE_TERMS) + r")\b")
+TONE_HINT = re.compile(r"\b(?:" + "|".join(TONE_TERMS) + r")\b")
 
 
 def track_shipmas_user(sender: str) -> None:
@@ -79,10 +92,25 @@ def detect_language(idea: str) -> StoryLanguage:
     return "en" if english_score > spanish_score else "es"
 
 
+def detect_story_preferences(idea: str) -> tuple[StoryAudience, StoryTone | None]:
+    unaccented = "".join(character for character in normalize("NFKD", idea.casefold()) if not combining(character))
+    text = " ".join(unaccented.split())
+    audiences = AUDIENCE_HINT.findall(text)
+    tones = TONE_HINT.findall(text)
+    return (
+        AUDIENCE_TERMS[audiences[-1]] if audiences else "kids",
+        TONE_TERMS[tones[-1]] if tones else None,
+    )
+
+
 def write_chat_story(idea: str) -> str:
     language = detect_language(idea)
-    draft = post_to_api("/suggest", {"idea": idea, "mode": "complete", "language": language})
-    story = post_to_api("", {**draft, "source": "ASI_ONE", "prompt_seed": idea, "language": language})
+    audience, tone = detect_story_preferences(idea)
+    request = {"idea": idea, "mode": "complete", "language": language, "audience": audience}
+    if tone:
+        request["tone"] = tone
+    draft = post_to_api("/suggest", request)
+    story = post_to_api("", {**draft, "source": "ASI_ONE", "prompt_seed": idea, "language": language, "audience": audience})
 
     heading = "Scene" if language == "en" else "Escena"
     scenes = "\n\n".join(

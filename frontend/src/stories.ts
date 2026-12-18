@@ -11,6 +11,7 @@ export interface Summary {
   ornament_color: string
   tree_slot: number
   source: 'WEB' | 'ASI_ONE'
+  audience?: 'kids' | 'adults' | null
   translated_titles?: Partial<Record<Language, string>>
 }
 

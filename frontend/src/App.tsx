@@ -96,10 +96,11 @@ export function App() {
   }, [])
 
   const all = status === 'live' ? apiStories : []
-  function audienceOf(id: string): Audience {
-    return audiences[id] ?? 'infantil'
+  function audienceOf(story: Summary): Audience {
+    if (story.audience) return story.audience === 'adults' ? 'grandes' : 'infantil'
+    return audiences[story.id] ?? 'infantil'
   }
-  const filtered = filter === 'todas' ? all : all.filter((story) => audienceOf(story.id) === filter)
+  const filtered = filter === 'todas' ? all : all.filter((story) => audienceOf(story) === filter)
   const pageCount = Math.max(1, Math.ceil(filtered.length / ornamentsPerPage))
   const currentPage = Math.min(page, pageCount - 1)
   const visible = filtered.slice(currentPage * ornamentsPerPage, (currentPage + 1) * ornamentsPerPage)
@@ -152,7 +153,7 @@ export function App() {
       const story = await prepareStory(summary.id)
       if (controller.signal.aborted) return
       setStoryLink(story.id)
-      setReader({ story, audience: audienceOf(story.id) })
+      setReader({ story, audience: audienceOf(story) })
     } catch {
       if (!controller.signal.aborted) {
         closeReader()

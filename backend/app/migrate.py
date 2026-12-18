@@ -7,6 +7,7 @@ def migrate_story_columns(connection: Connection) -> None:
     connection.execute(text(
         "ALTER TABLE stories "
         "ADD COLUMN IF NOT EXISTS language VARCHAR(2), "
+        "ADD COLUMN IF NOT EXISTS audience VARCHAR(6), "
         "ADD COLUMN IF NOT EXISTS translations JSONB"
     ))
     connection.execute(text(

@@ -29,9 +29,21 @@ class LanguageTests(TestCase):
             with self.subTest(idea=idea):
                 self.assertEqual(agent.detect_language(idea), expected)
 
+    def test_audience_and_tone_terms(self):
+        for idea, expected in {
+            "Para adultos, con humor": ("adults", "funny"),
+            "Una historia CÓMICA para niños": ("kids", "funny"),
+            "Melancólica, for adults": ("adults", "nostalgic"),
+            "Make it magical for kids": ("kids", "magical"),
+            "Una historia nostálgica": ("kids", "nostalgic"),
+            "Una historia sin indicaciones": ("kids", None),
+        }.items():
+            with self.subTest(idea=idea):
+                self.assertEqual(agent.detect_story_preferences(idea), expected)
+
 
 class ChatTests(IsolatedAsyncioTestCase):
-    async def check_chat(self, text, idea, language, title, heading, narratives):
+    async def check_chat(self, text, idea, language, title, heading, narratives, *, audience="kids", tone=None):
         draft = StorySuggestion(
             title=title,
             ornament_color="#A14536",
@@ -53,10 +65,12 @@ class ChatTests(IsolatedAsyncioTestCase):
             if request.full_url.endswith("/suggest"):
                 validated = StorySuggestionRequest.model_validate(payload)
                 self.assertEqual((validated.idea, validated.language, validated.mode), (idea, language, "complete"))
+                self.assertEqual((validated.audience, validated.tone), (audience, tone))
                 response = draft
             else:
                 validated = StoryCreate.model_validate(payload)
                 self.assertEqual((validated.prompt_seed, validated.source, validated.language), (idea, "ASI_ONE", language))
+                self.assertEqual(validated.audience, audience)
                 response = StoryDetail.model_validate({
                     **validated.model_dump(),
                     "id": STORY_ID,
@@ -104,6 +118,19 @@ class ChatTests(IsolatedAsyncioTestCase):
         await self.check_chat(
             idea, idea, "es", "El zorro en la nieve", "Escena",
             ["El zorro salió. La nieve cubría el sendero.", "Encontró un farol.", "Volvió a casa."],
+        )
+
+    async def test_long_adult_adventure_requested_in_english(self):
+        idea = (
+            "Crea una historia en ingles. "
+            + "Un vecino lleva un mapa del pueblo y busca el farol perdido. " * 11
+            + "Esta historia es para grandes y tematica aventura."
+        )
+        self.assertGreater(len(idea), 600)
+        await self.check_chat(
+            "@luxpine-agent " + idea, idea, "en", "The Lost Map", "Scene",
+            ["The neighbor finds a map.", "He crosses a frozen river.", "He finds the lantern."],
+            audience="adults", tone="adventure",
         )
 
     async def test_api_error_keeps_existing_reply(self):

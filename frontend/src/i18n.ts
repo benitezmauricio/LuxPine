@@ -43,8 +43,7 @@ export const copy = {
     tone: 'Tono', audience: 'Público', tones: { magical: 'Mágico', funny: 'Divertido', nostalgic: 'Nostálgico', adventure: 'Aventura' },
     writing: 'Creando tu cuento…', hang: 'Colgar en el pino', opening: 'Abriendo cuento…',
     illustrating: 'Generando las ilustraciones. Puede tomar unos segundos más…', saving: 'Guardando el cuento…',
-    translating: 'Traduciendo…', original: (language: Language) => 'Original: ' + language.toUpperCase(),
-    translatedFrom: (language: Language) => language === 'en' ? 'Traducido del inglés' : 'Traducido del español',
+    translating: 'Traduciendo…', translated: 'Traducido',
     translationError: 'La traducción no está disponible. Podés seguir leyendo el cuento original.',
     scene: (n: number, total: number) => `Escena ${n} de ${total}`, scenes: 'Escenas del cuento',
     goScene: (n: number) => 'Ir a la escena ' + n, previous: 'Anterior', next: 'Siguiente', back: 'Volver al pino',
@@ -74,8 +73,7 @@ export const copy = {
     tone: 'Tone', audience: 'Audience', tones: { magical: 'Magical', funny: 'Funny', nostalgic: 'Nostalgic', adventure: 'Adventure' },
     writing: 'Writing your story…', hang: 'Hang it on the tree', opening: 'Opening story…',
     illustrating: 'Creating illustrations. This can take a few extra seconds…', saving: 'Saving your story…',
-    translating: 'Translating…', original: (language: Language) => 'Original: ' + language.toUpperCase(),
-    translatedFrom: (language: Language) => language === 'es' ? 'Translated from Spanish' : 'Translated from English',
+    translating: 'Translating…', translated: 'Translated',
     translationError: 'Translation is unavailable. You can keep reading the original story.',
     scene: (n: number, total: number) => `Scene ${n} of ${total}`, scenes: 'Story scenes',
     goScene: (n: number) => 'Go to scene ' + n, previous: 'Previous', next: 'Next', back: 'Back to the tree',
@@ -86,4 +84,9 @@ export const copy = {
 
 export function useCopy() {
   return copy[useContext(LanguageContext)]
+}
+
+export function originalLanguageLabel(original: Language, active: Language, translated: boolean): string {
+  const suffix = translated && original !== active ? ' · ' + copy[active].translated : ''
+  return 'Original: ' + original.toUpperCase() + suffix
 }

@@ -77,9 +77,10 @@ export function translateStory(base: string, id: string, language: Language, sig
 
 export async function createStory(base: string, input: StoryInput, language: Language, signal: AbortSignal,
   onSave: (illustrations: boolean) => void): Promise<Story> {
+  const audience = input.audience === 'grandes' ? 'adults' : 'kids'
   const draft = await request<Draft & { illustrations_enabled?: boolean }>(base, '/suggest', signal, {
     idea: input.idea, mode: 'complete', language, title_hint: input.title || undefined,
-    tone: input.tone, audience: input.audience === 'grandes' ? 'adults' : 'kids',
+    tone: input.tone, audience,
   }, 50000)
   onSave(Boolean(draft.illustrations_enabled && draft.scenes.some(scene => scene.image_prompt)))
   return request(base, '', signal, {
@@ -93,5 +94,6 @@ export async function createStory(base: string, input: StoryInput, language: Lan
     prompt_seed: input.idea,
     source: 'WEB',
     language,
+    audience,
   }, 22000)
 }

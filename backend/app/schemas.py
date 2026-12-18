@@ -41,6 +41,7 @@ class StoryCreate(StoryDraft):
     prompt_seed: str | None = Field(default=None, min_length=1, max_length=1200)
     source: StorySource = "WEB"
     language: StoryLanguage = "es"
+    audience: StoryAudience | None = None
 
 
 class StorySummary(BaseModel):
@@ -52,6 +53,7 @@ class StorySummary(BaseModel):
     ornament_color: Color
     tree_slot: int
     source: StorySource
+    audience: StoryAudience | None = None
     translated_titles: dict[StoryLanguage, str] = Field(default_factory=dict)
 
 
