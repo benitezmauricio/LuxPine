@@ -1,17 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, Check, LoaderCircle, Plug, Snowflake, Sparkles, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, LoaderCircle, Plug, Sparkles, X } from 'lucide-react'
 import { apiAddress } from './api'
-import { audienceNames, displayStoryText, tones } from './stories'
+import { useCopy } from './i18n'
+import { displayStoryText, tones } from './stories'
 import type { Audience, Story, StoryInput, Tone } from './stories'
 import { orbStyle, safeColor } from './WinterScene'
 import type { OrbFocus } from './WinterScene'
 import storyArt from './assets/story-scenes.png'
 
+const audiences: Audience[] = ['infantil', 'grandes']
+const artworkPanels = [[0, 312], [312, 310], [622, 319]]
+
 function Dialog({ children, title, onClose, className = '', locked = false }: {
   children: ReactNode; title: string; onClose: () => void; className?: string; locked?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const t = useCopy()
   useEffect(() => {
     const element = dialog.current!
     element.showModal()
@@ -23,7 +28,7 @@ function Dialog({ children, title, onClose, className = '', locked = false }: {
       onCancel={(event) => { event.preventDefault(); if (!locked) onClose() }}
       onClick={(event) => { if (event.target === event.currentTarget && !locked) onClose() }}>
       <div className="dialog-panel">
-        <button type="button" className="icon-button dialog-close" aria-label="Cerrar" onClick={onClose} disabled={locked}><X size={20} /></button>
+        <button type="button" className="icon-button dialog-close" aria-label={t.close} onClick={onClose} disabled={locked}><X size={20} /></button>
         {children}
       </div>
     </dialog>
@@ -31,81 +36,83 @@ function Dialog({ children, title, onClose, className = '', locked = false }: {
 }
 
 export function ConnectionDialog({ base, onSave, onClose }: { base: string; onSave: (value: string) => void; onClose: () => void }) {
+  const t = useCopy()
   const [address, setAddress] = useState(base)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(false)
   function submit(event: FormEvent) {
     event.preventDefault()
     try {
       onSave(apiAddress(address))
     } catch {
-      setError('Ingresá una URL válida que empiece con http:// o https://, sin credenciales ni parámetros.')
+      setError(true)
     }
   }
   return (
-    <Dialog title="Conexión con la API" onClose={onClose}>
+    <Dialog title={t.connection} onClose={onClose}>
       <div className="dialog-emblem"><Plug size={22} /></div>
-      <h2>Conexión con la API</h2>
-      <p className="dialog-intro">Ingresá la dirección de la API que carga y guarda los cuentos.</p>
+      <h2>{t.connection}</h2>
+      <p className="dialog-intro">{t.connectionIntro}</p>
       <form onSubmit={submit} className="dialog-form">
-        <label htmlFor="address">URL base del backend</label>
+        <label htmlFor="address">{t.apiUrl}</label>
         <input id="address" value={address} type="url" required autoFocus placeholder="http://localhost:8000"
-          onChange={(event) => { setAddress(event.target.value); setError('') }} />
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="button-gold" type="submit"><Plug size={17} /> Probar conexión</button>
+          onChange={(event) => { setAddress(event.target.value); setError(false) }} />
+        {error && <p className="form-error" role="alert">{t.invalidUrl}</p>}
+        <button className="button-gold" type="submit"><Plug size={17} /> {t.testConnection}</button>
       </form>
     </Dialog>
   )
 }
 
 export function CreateDialog({ onCreate, onClose }: { onCreate: (input: StoryInput) => Promise<void>; onClose: () => void }) {
+  const t = useCopy()
   const [title, setTitle] = useState('')
   const [idea, setIdea] = useState('')
   const [tone, setTone] = useState<Tone>('Mágico')
   const [audience, setAudience] = useState<Audience>('infantil')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(false)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!idea.trim() || pending) return
     setPending(true)
-    setError('')
+    setError(false)
     try {
       await onCreate({ title: title.trim(), idea: idea.trim(), tone, audience })
     } catch {
-      setError('No pudimos confirmar el guardado. Cerrá el formulario y revisá el pino antes de volver a intentar.')
+      setError(true)
       setPending(false)
     }
   }
 
   return (
-    <Dialog title="Crear nueva esfera" onClose={onClose} locked={pending} className="create-dialog">
+    <Dialog title={t.create} onClose={onClose} locked={pending} className="create-dialog">
       <div className="dialog-emblem"><Sparkles size={22} /></div>
-      <h2>Crear nueva esfera</h2>
-      <p className="dialog-intro">Compartí una idea y convertíla en un cuento para el pino.</p>
+      <h2>{t.create}</h2>
+      <p className="dialog-intro">{t.createIntro}</p>
       <form onSubmit={(event) => void submit(event)} className="dialog-form">
-        <label htmlFor="story-title">Título <span>(opcional)</span></label>
-        <input id="story-title" value={title} maxLength={100} placeholder="La estrella de la plaza" autoFocus
+        <label htmlFor="story-title">{t.title} <span>({t.optional})</span></label>
+        <input id="story-title" value={title} maxLength={100} placeholder={t.titlePlaceholder} autoFocus
           onChange={(event) => setTitle(event.target.value)} disabled={pending} />
-        <label htmlFor="story-idea">Idea del cuento</label>
+        <label htmlFor="story-idea">{t.idea}</label>
         <textarea id="story-idea" value={idea} required maxLength={950} rows={3}
-          placeholder="Una noche, una estrella cayó en el patio de una casa…" onChange={(event) => setIdea(event.target.value)} disabled={pending} />
+          placeholder={t.ideaPlaceholder} onChange={(event) => setIdea(event.target.value)} disabled={pending} />
         <fieldset className="choice-field" disabled={pending}>
-          <legend>Tono</legend>
+          <legend>{t.tone}</legend>
           <div className="form-choices">
-            {tones.map((option) => <label key={option}><input type="radio" name="tone" checked={option === tone} onChange={() => setTone(option)} /><span>{option}</span></label>)}
+            {tones.map((option) => <label key={option}><input type="radio" name="tone" checked={option === tone} onChange={() => setTone(option)} /><span>{t.tones[option]}</span></label>)}
           </div>
         </fieldset>
         <fieldset className="choice-field" disabled={pending}>
-          <legend>Público</legend>
+          <legend>{t.audience}</legend>
           <div className="form-choices">
-            {(Object.keys(audienceNames) as Audience[]).map((option) => <label key={option}><input type="radio" name="audience" checked={option === audience} onChange={() => setAudience(option)} /><span>{audienceNames[option]}</span></label>)}
+            {audiences.map((option) => <label key={option}><input type="radio" name="audience" checked={option === audience} onChange={() => setAudience(option)} /><span>{t[option]}</span></label>)}
           </div>
         </fieldset>
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {error && <p className="form-error" role="alert">{t.writeError}</p>}
         <button className="button-gold" type="submit" disabled={pending || !idea.trim()}>
           {pending ? <LoaderCircle size={18} className="spin" /> : <Sparkles size={18} />}
-          {pending ? 'Creando tu cuento…' : 'Colgar en el pino'}
+          {pending ? t.writing : t.hang}
         </button>
       </form>
     </Dialog>
@@ -117,6 +124,7 @@ export const orbTransitionMs = 780
 export function StoryDialog({ reader, focus, closing, onClose }: {
   reader: { story: Story; audience: Audience } | null; focus: OrbFocus; closing: boolean; onClose: () => void
 }) {
+  const t = useCopy()
   const dialog = useRef<HTMLDialogElement>(null)
   const [entered, setEntered] = useState(false)
   useEffect(() => {
@@ -134,57 +142,60 @@ export function StoryDialog({ reader, focus, closing, onClose }: {
   }, [])
 
   return (
-    <dialog ref={dialog} aria-label={reader ? displayStoryText(reader.story.title) : 'Abriendo cuento'}
+    <dialog ref={dialog} aria-label={reader ? displayStoryText(reader.story.title) : t.opening}
       className={'story-portal' + (entered && !closing ? ' is-open' : '')}
       style={{ ...orbStyle(focus), '--orb-duration': orbTransitionMs + 'ms' } as CSSProperties}
       onCancel={(event) => { event.preventDefault(); onClose() }}>
       <div className="portal-interior">
         {reader
           ? <StoryReader key={reader.story.id} {...reader} onClose={onClose} />
-          : <div className="portal-loading" role="status"><LoaderCircle className="spin" size={24} /> Abriendo cuento…</div>}
+          : <div className="portal-loading" role="status"><LoaderCircle className="spin" size={24} /> {t.opening}</div>}
       </div>
       <div className="portal-glass" aria-hidden="true" />
-      <button type="button" className="icon-button portal-close" aria-label="Cerrar" onClick={onClose} disabled={closing}><X size={22} /></button>
+      <button type="button" className="icon-button portal-close" aria-label={t.close} onClick={onClose} disabled={closing}><X size={22} /></button>
     </dialog>
   )
 }
 
 function StoryReader({ story, audience, onClose }: { story: Story; audience: Audience; onClose: () => void }) {
+  const t = useCopy()
   const [index, setIndex] = useState(0)
+  const scrollArea = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { if (scrollArea.current) scrollArea.current.scrollTop = 0 }, [index])
   const scene = story.scenes[index]
   const last = index === story.scenes.length - 1
   const palette = {
     '--scene-ink': safeColor(story.palette[0] || '#152b39'),
     '--scene-light': safeColor(story.palette[1] || story.ornament_color),
   } as CSSProperties
-  const artwork = /pueblo|plaza|cas[ai]|ventana/i.test(scene.visual_cue) ? 1
-    : /montaña|tren|estación|loma/i.test(scene.visual_cue) ? 2 : index % 3
+  const [panelTop, panelHeight] = artworkPanels[(story.tree_slot - 1 + index) % artworkPanels.length]
   return (
     <div className="reader" style={palette} onKeyDown={(event) => {
       if (event.key === 'ArrowLeft' && index > 0) setIndex(index - 1)
       if (event.key === 'ArrowRight' && !last) setIndex(index + 1)
     }}>
-      <div className="reader-art" key={index}>
-        <div className="reader-artwork" role="img" aria-label={displayStoryText(scene.visual_cue)}
-          style={{ backgroundImage: 'url(' + storyArt + ')', backgroundPosition: 'center ' + artwork * 50 + '%' }} />
-        <div className="reader-flurries" aria-hidden="true"><Snowflake size={12} /><Snowflake size={17} /><Snowflake size={8} /><Snowflake size={14} /></div>
-      </div>
+      <svg className="reader-art" role="img" aria-label={displayStoryText(scene.visual_cue)}
+        viewBox={`0 ${panelTop} 1672 ${panelHeight}`} preserveAspectRatio="xMidYMid slice">
+        <image href={storyArt} width={1672} height={941} />
+      </svg>
       <section className="reader-sheet">
-        <div className="reader-titles">
-          <span className="story-tag">{audienceNames[audience]} <span aria-hidden="true">·</span> {displayStoryText(story.theme)}</span>
-          <h2>{displayStoryText(story.title)}</h2>
+        <div className="reader-scroll" ref={scrollArea} tabIndex={0}>
+          <div className="reader-titles">
+            <span className="story-tag">{t[audience]} <span aria-hidden="true">·</span> {displayStoryText(story.theme)}</span>
+            <h2>{displayStoryText(story.title)}</h2>
+          </div>
+          <div className="reader-content" aria-live="polite">
+            <div className="scene-heading"><span>{t.scene(index + 1, story.scenes.length)}</span><span>{displayStoryText(scene.mood)}</span></div>
+            <p className="scene-text">{displayStoryText(scene.narrative_text)}</p>
+          </div>
         </div>
-        <div className="reader-content" aria-live="polite">
-          <div className="scene-heading"><span>Escena {index + 1} de {story.scenes.length}</span><span>{displayStoryText(scene.mood)}</span></div>
-          <p className="scene-text" key={index}>{displayStoryText(scene.narrative_text)}</p>
-        </div>
-        <nav className="reader-nav" aria-label="Escenas del cuento">
-          <button className="button-muted" type="button" disabled={index === 0} onClick={() => setIndex(index - 1)}><ArrowLeft size={16} /> Anterior</button>
+        <nav className="reader-nav" aria-label={t.scenes}>
+          <button className="button-muted" type="button" disabled={index === 0} onClick={() => setIndex(index - 1)}><ArrowLeft size={16} /> {t.previous}</button>
           <div className="scene-dots">
-            {story.scenes.map((_, step) => <button key={step} type="button" className={step === index ? 'is-current' : ''} aria-label={'Ir a la escena ' + (step + 1)} aria-current={step === index ? 'step' : undefined} onClick={() => setIndex(step)} />)}
+            {story.scenes.map((_, step) => <button key={step} type="button" className={step === index ? 'is-current' : ''} aria-label={t.goScene(step + 1)} aria-current={step === index ? 'step' : undefined} onClick={() => setIndex(step)} />)}
           </div>
           <button className="button-gold" type="button" onClick={last ? onClose : () => setIndex(index + 1)}>
-            {last ? <>Volver al pino <Check size={16} /></> : <>Siguiente <ArrowRight size={16} /></>}
+            {last ? <>{t.back} <Check size={16} /></> : <>{t.next} <ArrowRight size={16} /></>}
           </button>
         </nav>
       </section>

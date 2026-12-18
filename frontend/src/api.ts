@@ -1,5 +1,6 @@
 import type { Audience, Draft, Story, StoryInput, Summary } from './stories'
 import { audienceNames } from './stories'
+import type { Language } from './i18n'
 
 const API_KEY = 'luxpine:api-url'
 const LOCAL_API = 'http://localhost:8000'
@@ -71,12 +72,12 @@ export function readStory(base: string, id: string, signal: AbortSignal): Promis
   return request(base, '/' + encodeURIComponent(id), signal)
 }
 
-export async function createStory(base: string, input: StoryInput, signal: AbortSignal): Promise<Story> {
+export async function createStory(base: string, input: StoryInput, language: Language, signal: AbortSignal): Promise<Story> {
   const idea = [input.title && 'Título sugerido: ' + input.title, 'Tono: ' + input.tone, 'Público: ' + audienceNames[input.audience], input.idea]
     .filter(Boolean).join('. ')
-  const draft = await request<Draft>(base, '/suggest', signal, { idea, mode: 'complete' }, 50000)
+  const draft = await request<Draft>(base, '/suggest', signal, { idea, mode: 'complete', language }, 50000)
   return request(base, '', signal, {
-    title: input.title || draft.title,
+    title: language === 'en' ? draft.title : input.title || draft.title,
     ornament_color: draft.ornament_color,
     theme: draft.theme,
     weather: draft.weather,
@@ -85,5 +86,6 @@ export async function createStory(base: string, input: StoryInput, signal: Abort
     scenes: draft.scenes,
     prompt_seed: input.idea,
     source: 'WEB',
+    language,
   }, 10000)
 }

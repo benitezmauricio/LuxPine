@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { useCopy } from './i18n'
 
 type Song = { name: string; bpm: number; beatsPerBar: number; notes: string }
 
@@ -63,7 +64,7 @@ function synthesize(context: AudioContext, master: GainNode, song: Song, next: (
   }
 }
 
-function createPlaylist(context: AudioContext, onTrack: (title: string) => void) {
+function createPlaylist(context: AudioContext, onTrack: (track: string | number) => void) {
   const master = context.createGain()
   master.gain.value = audibleGain
   master.connect(context.destination)
@@ -85,7 +86,7 @@ function createPlaylist(context: AudioContext, onTrack: (title: string) => void)
   function play(track: number) {
     stopTrack()
     index = track
-    onTrack('Pista ' + (index + 1) + ' de ' + songs.length)
+    onTrack(index + 1)
     const current = sequence
     const fallback = () => {
       if (current !== sequence || stopSynth) return
@@ -122,10 +123,11 @@ function createPlaylist(context: AudioContext, onTrack: (title: string) => void)
 }
 
 export function MusicToggle() {
+  const t = useCopy()
   const playlist = useRef<ReturnType<typeof createPlaylist> | null>(null)
   const [started, setStarted] = useState(false)
   const [muted, setMuted] = useState(true)
-  const [trackTitle, setTrackTitle] = useState('')
+  const [track, setTrack] = useState<string | number>('')
   const [unavailable, setUnavailable] = useState(false)
 
   useEffect(() => () => {
@@ -146,7 +148,7 @@ export function MusicToggle() {
       return
     }
     const context = new AudioContext()
-    const session = createPlaylist(context, setTrackTitle)
+    const session = createPlaylist(context, setTrack)
     playlist.current = session
     try {
       const resume = context.resume()
@@ -164,17 +166,18 @@ export function MusicToggle() {
     }
   }
 
-  const musicLabel = started && !muted ? 'Silenciar música' : 'Encender música'
+  const musicLabel = started && !muted ? t.mute : t.unmute
+  const trackTitle = typeof track === 'number' ? t.track(track) : track
   return (
     <div className="music-control">
-      {unavailable && <span role="status">El audio no está disponible.</span>}
-      <div className="music-player" role="group" aria-label="Playlist navideña">
+      {unavailable && <span role="status">{t.audioError}</span>}
+      <div className="music-player" role="group" aria-label={t.playlist}>
         <button type="button" onClick={() => void toggle()} className={'music-button' + (!muted ? ' is-playing' : '')}
           aria-label={musicLabel} aria-pressed={!muted} title={musicLabel}>
           {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
         </button>
         <button type="button" className="music-button next-track" onClick={() => playlist.current?.next()}
-          disabled={!started} aria-label="Siguiente pista" title={started ? 'Siguiente pista · ' + trackTitle : 'Siguiente pista'}>
+          disabled={!started} aria-label={t.nextTrack} title={started ? t.nextTrack + ' · ' + trackTitle : t.nextTrack}>
           <SkipForward size={15} />
         </button>
       </div>

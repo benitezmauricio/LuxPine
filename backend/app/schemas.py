@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 StorySource = Literal["WEB", "ASI_ONE"]
+StoryLanguage = Literal["es", "en"]
 ShortLabel = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Color = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 
@@ -33,6 +34,7 @@ class StoryCreate(StoryDraft):
     author_name: str | None = Field(default=None, min_length=1, max_length=100)
     prompt_seed: str | None = Field(default=None, min_length=1, max_length=1200)
     source: StorySource = "WEB"
+    language: StoryLanguage = "es"
 
 
 class StorySummary(BaseModel):
@@ -60,6 +62,7 @@ class StorySuggestionRequest(BaseModel):
 
     idea: str = Field(min_length=1, max_length=1200)
     mode: Literal["twist", "complete"]
+    language: StoryLanguage = "es"
 
 
 class StorySuggestion(StoryDraft):

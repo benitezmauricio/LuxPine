@@ -14,7 +14,6 @@ ADULT_AUDIENCE = re.compile(
     re.IGNORECASE,
 )
 SYSTEM_PROMPT = (
-    "Escribís cuentos navideños en español. "
     "Devolvé solo JSON válido con title, ornament_color, theme, weather, "
     "palette (lista de colores hex), character y scenes (exactamente tres "
     "objetos con narrative_text, visual_cue y mood). En modo twist, "
@@ -38,6 +37,33 @@ ADULT_PROMPT = (
 
 def demo_story(request: StorySuggestionRequest) -> StoryDraft:
     idea = request.idea[:240]
+    if request.language == "en":
+        title = "The Bell That Held a Star" if request.mode == "twist" else "The Last Lantern"
+        discovery = (
+            "A bell rang, and a tiny star flew out to ask for help."
+            if request.mode == "twist" else "A dark lantern lit up when it heard a forgotten song."
+        )
+        ending = (
+            "The neighbors hung lanterns along the path, and the star found its place in the sky."
+            if request.mode == "twist" else "The neighbors finished the song, and its light guided families to the square."
+        )
+        return StoryDraft(
+            title=title,
+            ornament_color="#F3B65A",
+            theme="friendship",
+            weather="light snowfall",
+            palette=["#192841", "#F3B65A", "#F5F0E3"],
+            character="a girl collecting lanterns",
+            scenes=[
+                SceneDraft(
+                    narrative_text=f"On Christmas Eve, a girl went to the square to follow an idea: {idea}.",
+                    visual_cue="Snowy square with a golden lantern",
+                    mood="curiosity",
+                ),
+                SceneDraft(narrative_text=discovery, visual_cue="Lamplit bell tower", mood="wonder"),
+                SceneDraft(narrative_text=ending, visual_cue="Neighbors under the stars", mood="joy"),
+            ],
+        )
     if request.mode == "twist":
         title = "La campana que guardaba una estrella"
         discovery = "La campana del pueblo sonó y una estrella diminuta salió a pedir ayuda."
@@ -77,6 +103,11 @@ def suggest_story(request: StorySuggestionRequest) -> StorySuggestion:
         model = settings.llm_model.strip() or settings.nebius_model.strip() or DEFAULT_NEBIUS_MODEL
         generation_mode = "nebius" if base_url.rstrip("/") == NEBIUS_BASE_URL.rstrip("/") else "llm"
         audience_prompt = ADULT_PROMPT if ADULT_AUDIENCE.match(request.idea) else CHILDREN_PROMPT
+        language = "inglés" if request.language == "en" else "español"
+        language_prompt = (
+            f"Escribí el cuento navideño en {language}. Redactá el título y todos los campos narrativos "
+            f"de las tres escenas en {language} aunque la premisa esté en otro idioma."
+        )
         try:
             with OpenAI(base_url=base_url, api_key=key, timeout=20, max_retries=1) as client:
                 completion = client.chat.completions.create(
@@ -84,7 +115,7 @@ def suggest_story(request: StorySuggestionRequest) -> StorySuggestion:
                     messages=[
                         {
                             "role": "system",
-                            "content": f"{SYSTEM_PROMPT}\n{audience_prompt}",
+                            "content": f"{language_prompt}\n{SYSTEM_PROMPT}\n{audience_prompt}",
                         },
                         {"role": "user", "content": request.model_dump_json()},
                     ],

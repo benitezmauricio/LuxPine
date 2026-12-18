@@ -1,0 +1,81 @@
+import { createContext, useContext } from 'react'
+
+export type Language = 'es' | 'en'
+const storageKey = 'luxpine:language'
+
+export function initialLanguage(): Language {
+  try {
+    const saved = localStorage.getItem(storageKey)
+    if (saved === 'es' || saved === 'en') return saved
+  } catch {
+    // Storage may be unavailable.
+  }
+  return (navigator.languages?.[0] || navigator.language || '').toLowerCase().startsWith('es') ? 'es' : 'en'
+}
+
+export function saveLanguage(language: Language) {
+  try { localStorage.setItem(storageKey, language) } catch { /* Storage may be unavailable. */ }
+}
+
+export const LanguageContext = createContext<Language>('en')
+
+export const copy = {
+  es: {
+    language: 'Idioma', home: 'LuxPine, volver al inicio', tree: 'Árbol de Navidad',
+    main: 'El pino de los cuentos', description: 'Leé cuentos navideños y colgá tu propia historia en el pino de LuxPine.',
+    checking: 'Conectando…', live: 'Conectado a API', unavailable: 'Sin conexión',
+    changeApi: 'Cambiar la URL de la API', create: 'Crear nueva esfera', filters: 'Filtrar cuentos por público',
+    todas: 'Todas', infantil: 'Infantil', grandes: 'Para grandes',
+    loading: 'Cargando cuentos…', waking: 'El servidor gratuito puede tardar entre 30 y 50 s en despertar.',
+    loadError: 'No pudimos cargar los cuentos. La conexión falló o se agotó el tiempo de espera.',
+    disabled: 'Podés crear una esfera cuando se restablezca la conexión.', retry: 'Reintentar', soon: 'Próximamente',
+    count: (n: number) => `${n} ${n === 1 ? 'esfera en el pino' : 'esferas en el pino'}`,
+    readError: 'No pudimos abrir este cuento. Verificá la conexión o probá otra esfera.',
+    invalidLink: 'Este enlace no corresponde a un cuento del pino actual.',
+    read: (title: string) => 'Leer ' + title, pages: 'Páginas de esferas', prevPage: 'Página anterior', nextPage: 'Página siguiente',
+    christmas: 'Navidad', merry: '¡Feliz Navidad!', days: 'd', hours: 'h',
+    close: 'Cerrar', connection: 'Conexión con la API', connectionIntro: 'Ingresá la dirección de la API que carga y guarda los cuentos.',
+    apiUrl: 'URL base del backend', invalidUrl: 'Ingresá una URL válida que empiece con http:// o https://, sin credenciales ni parámetros.',
+    testConnection: 'Probar conexión', writeError: 'No pudimos confirmar el guardado. Cerrá el formulario y revisá el pino antes de volver a intentar.',
+    createIntro: 'Compartí una idea y convertíla en un cuento para el pino.',
+    title: 'Título', optional: 'opcional', titlePlaceholder: 'La estrella de la plaza',
+    idea: 'Idea del cuento', ideaPlaceholder: 'Una noche, una estrella cayó en el patio de una casa…',
+    tone: 'Tono', audience: 'Público', tones: { Mágico: 'Mágico', Divertido: 'Divertido', Nostálgico: 'Nostálgico', Aventura: 'Aventura' },
+    writing: 'Creando tu cuento…', hang: 'Colgar en el pino', opening: 'Abriendo cuento…',
+    scene: (n: number, total: number) => `Escena ${n} de ${total}`, scenes: 'Escenas del cuento',
+    goScene: (n: number) => 'Ir a la escena ' + n, previous: 'Anterior', next: 'Siguiente', back: 'Volver al pino',
+    mute: 'Silenciar música', unmute: 'Encender música', audioError: 'El audio no está disponible.',
+    playlist: 'Playlist navideña', nextTrack: 'Siguiente pista', track: (n: number) => 'Pista ' + n,
+  },
+  en: {
+    language: 'Language', home: 'LuxPine, go home', tree: 'Christmas tree',
+    main: 'The story tree', description: 'Read Christmas stories and hang your own story on the LuxPine tree.',
+    checking: 'Connecting…', live: 'API connected', unavailable: 'Offline',
+    changeApi: 'Change API URL', create: 'Create a new ornament', filters: 'Filter stories by audience',
+    todas: 'All', infantil: 'Kids', grandes: 'For adults',
+    loading: 'Loading stories…', waking: 'The free server can take 30–50 seconds to wake up.',
+    loadError: 'We couldn’t load the stories. The connection failed or timed out.',
+    disabled: 'You can create an ornament once the connection is restored.', retry: 'Retry', soon: 'Coming soon',
+    count: (n: number) => `${n} ${n === 1 ? 'ornament on the tree' : 'ornaments on the tree'}`,
+    readError: 'We couldn’t open this story. Check the connection or try another ornament.',
+    invalidLink: 'That link doesn’t match a story on the tree.',
+    read: (title: string) => 'Read ' + title, pages: 'Ornament pages', prevPage: 'Previous page', nextPage: 'Next page',
+    christmas: 'Christmas', merry: 'Merry Christmas!', days: 'd', hours: 'h',
+    close: 'Close', connection: 'API connection', connectionIntro: 'Enter the URL of the API that loads and saves stories.',
+    apiUrl: 'API base URL', invalidUrl: 'Enter a valid URL starting with http:// or https://, without credentials or parameters.',
+    testConnection: 'Test connection', writeError: 'We couldn’t confirm your story was saved. Close the form and check the tree before trying again.',
+    createIntro: 'Share an idea and turn it into a story for the tree.',
+    title: 'Title', optional: 'optional', titlePlaceholder: 'The Star in the Square',
+    idea: 'Story idea', ideaPlaceholder: 'One night, a star fell into someone’s backyard…',
+    tone: 'Tone', audience: 'Audience', tones: { Mágico: 'Magical', Divertido: 'Funny', Nostálgico: 'Nostalgic', Aventura: 'Adventure' },
+    writing: 'Writing your story…', hang: 'Hang it on the tree', opening: 'Opening story…',
+    scene: (n: number, total: number) => `Scene ${n} of ${total}`, scenes: 'Story scenes',
+    goScene: (n: number) => 'Go to scene ' + n, previous: 'Previous', next: 'Next', back: 'Back to the tree',
+    mute: 'Mute music', unmute: 'Turn on music', audioError: 'Audio is unavailable.',
+    playlist: 'Christmas playlist', nextTrack: 'Next track', track: (n: number) => 'Track ' + n,
+  },
+}
+
+export function useCopy() {
+  return copy[useContext(LanguageContext)]
+}

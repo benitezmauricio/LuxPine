@@ -4,7 +4,7 @@ import { ChevronDown, CircleAlert, LoaderCircle, Plus, Snowflake, Sparkles, Tree
 import { canChangeApi, createStory, initialApi, listStories, loadAudiences, readStory, saveApi, saveAudiences } from './api'
 import { ConnectionDialog, CreateDialog, StoryDialog, orbTransitionMs } from './Dialogs'
 import { MusicToggle } from './MusicToggle'
-import { audienceNames } from './stories'
+import { copy, initialLanguage, LanguageContext, saveLanguage } from './i18n'
 import type { Audience, AudienceFilter, Story, StoryInput, Summary } from './stories'
 import { focusSphere, ornamentsPerPage, WinterScene } from './WinterScene'
 import type { OrbFocus } from './WinterScene'
@@ -13,9 +13,6 @@ type Status = 'checking' | 'live' | 'unavailable'
 type Overlay = 'connection' | 'create' | 'reader'
 
 const filters: AudienceFilter[] = ['todas', 'infantil', 'grandes']
-const statusLabels: Record<Status, string> = {
-  checking: 'Conectando…', live: 'Conectado a API', unavailable: 'Sin conexión',
-}
 
 function setStoryLink(id: string | null) {
   const url = new URL(window.location.href)
@@ -25,9 +22,12 @@ function setStoryLink(id: string | null) {
 }
 
 export function App() {
+  const [language, setLanguage] = useState(initialLanguage)
+  const t = copy[language]
   const [base, setBase] = useState(initialApi)
   const [retry, setRetry] = useState(0)
   const [status, setStatus] = useState<Status>('checking')
+  const [elapsed, setElapsed] = useState(0)
   const [apiStories, setApiStories] = useState<Summary[]>([])
   const [audiences, setAudiences] = useState(() => loadAudiences(base))
   const [filter, setFilter] = useState<AudienceFilter>('todas')
@@ -36,12 +36,25 @@ export function App() {
   const [closing, setClosing] = useState(false)
   const [overlay, setOverlay] = useState<Overlay | null>(null)
   const [reader, setReader] = useState<{ story: Story; audience: Audience } | null>(null)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<'readError' | 'invalidLink' | ''>('')
   const readerRequest = useRef<AbortController | null>(null)
   const writerRequest = useRef<AbortController | null>(null)
   const closeTimer = useRef<number | undefined>(undefined)
   const opener = useRef<HTMLElement | null>(null)
   const requestedStory = useRef(new URLSearchParams(window.location.search).get('story'))
+
+  useEffect(() => {
+    document.documentElement.lang = language
+    document.title = 'LuxPine · ' + t.main
+    document.querySelector('meta[name="description"]')?.setAttribute('content', t.description)
+  }, [language, t])
+
+  useEffect(() => {
+    if (status !== 'checking') return
+    const start = Date.now()
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000)
+    return () => window.clearInterval(timer)
+  }, [status, retry])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -80,6 +93,7 @@ export function App() {
   }
 
   function retryConnection() {
+    setElapsed(0)
     setStatus('checking')
     setNotice('')
     setRetry((value) => value + 1)
@@ -101,7 +115,7 @@ export function App() {
     } catch {
       if (!controller.signal.aborted) {
         closeReader()
-        setNotice('No pudimos abrir este cuento. Verificá la conexión o probá otra esfera.')
+        setNotice('readError')
         setRetry((value) => value + 1)
       }
     } finally {
@@ -118,7 +132,7 @@ export function App() {
       setPage(Math.floor(all.indexOf(story) / ornamentsPerPage))
       void openStory(story, focusSphere(document.getElementById('ornament-' + story.id), story.ornament_color))
     } else {
-      setNotice('Este enlace no corresponde a un cuento del pino actual.')
+      setNotice('invalidLink')
     }
   })
 
@@ -155,11 +169,11 @@ export function App() {
   }
 
   async function addStory(input: StoryInput) {
-    if (status !== 'live') throw new Error('La API no está disponible.')
+    if (status !== 'live') throw new Error(t.disabled)
     const controller = new AbortController()
     writerRequest.current = controller
     try {
-      const story = await createStory(base, input, controller.signal)
+      const story = await createStory(base, input, language, controller.signal)
       if (controller.signal.aborted) return
       const updated = { ...audiences, [story.id]: input.audience }
       setAudiences(updated)
@@ -180,61 +194,75 @@ export function App() {
     }
   }
 
-  const connectionStatus = <><span className={'connection-dot ' + status} aria-hidden="true" />{statusLabels[status]}</>
+  const connectionStatus = <><span className={'connection-dot ' + status} aria-hidden="true" />{t[status]}</>
 
   return (
+    <LanguageContext.Provider value={language}>
     <div className="app-shell">
       <header className="main-header w-full">
         <div className="header-inner">
-          <a className="brand" href={window.location.pathname} aria-label="LuxPine, volver al inicio">
+          <a className="brand" href={window.location.pathname} aria-label={t.home}>
             <span className="brand-icon"><TreePine size={21} strokeWidth={1.65} /><Sparkles size={11} aria-hidden="true" /></span>
             <strong>LuxPine</strong>
           </a>
           <div className="header-actions">
             {canChangeApi ? (
-              <button type="button" className="connection-button" onClick={() => showOverlay('connection')} title="Cambiar la URL de la API">
+              <button type="button" className="connection-button" onClick={() => showOverlay('connection')} title={t.changeApi}>
                 {connectionStatus}<ChevronDown size={13} aria-hidden="true" />
               </button>
             ) : <span className="connection-button connection-status">{connectionStatus}</span>}
-            <button type="button" id="create-ornament" className="button-gold create-button" disabled={status !== 'live'} onClick={() => showOverlay('create')}>
-              <Plus size={19} strokeWidth={2} aria-hidden="true" /><span>Crear nueva esfera</span>
+            <button type="button" id="create-ornament" className="button-gold create-button" disabled={status !== 'live'}
+              aria-describedby={status !== 'live' ? 'create-unavailable' : undefined} onClick={() => showOverlay('create')}>
+              <Plus size={19} strokeWidth={2} aria-hidden="true" /><span>{t.create}</span>
             </button>
           </div>
         </div>
         <div className="filter-hud">
-          <div className="filters" role="group" aria-label="Filtrar cuentos por público">
+          <div className="filters" role="group" aria-label={t.filters}>
             {filters.map((option) => (
               <button type="button" key={option} aria-pressed={filter === option}
                 onClick={() => selectFilter(option)}>
-                {option === 'todas' ? 'Todas' : audienceNames[option]}
+                {t[option]}
               </button>
+            ))}
+          </div>
+          <div className="filters language-switch" role="group" aria-label={t.language}>
+            {(['es', 'en'] as const).map((option) => (
+              <button type="button" key={option} lang={option} aria-pressed={language === option}
+                onClick={() => { setLanguage(option); saveLanguage(option) }}>{option.toUpperCase()}</button>
             ))}
           </div>
         </div>
       </header>
 
-      <main aria-label="El pino de los cuentos">
+      <main aria-label={t.main}>
         <WinterScene stories={visible} focus={focus} zoomed={overlay === 'reader' && !closing} onSelect={(story, point) => void openStory(story, point)}
           page={currentPage} pageCount={pageCount} onPage={setPage}>
           {status === 'checking' && (
-            <p className="empty-scene" role="status"><LoaderCircle className="spin" size={17} aria-hidden="true" /> Cargando cuentos…</p>
+            <div className="empty-scene scene-message">
+              <p role="status"><LoaderCircle className="spin" size={17} aria-hidden="true" /> {t.loading}</p>
+              <p className="load-counter" aria-hidden="true">{elapsed} s</p>
+              {elapsed >= 3 && <p>{t.waking}</p>}
+              <p id="create-unavailable">{t.disabled}</p>
+            </div>
           )}
           {status === 'unavailable' && (
-            <div className="empty-scene">
-              <p role="alert">No pudimos cargar los cuentos.</p>
-              <button type="button" className="button-muted" onClick={retryConnection}>Reintentar</button>
+            <div className="empty-scene scene-message">
+              <p role="alert">{t.loadError}</p>
+              <p id="create-unavailable">{t.disabled}</p>
+              <button type="button" className="button-muted" onClick={retryConnection}>{t.retry}</button>
             </div>
           )}
           {status === 'live' && !visible.length && (
-            <p className="empty-scene" role="status">{all.length ? 'Todavía no hay cuentos para este público.' : 'Todavía no hay cuentos en el pino.'}</p>
+            <p className="empty-scene" role="status">{t.soon}</p>
           )}
         </WinterScene>
         {status === 'live' && visible.length > 0 && (
           <div className="experience-meta">
-            <p role="status"><Snowflake size={15} aria-hidden="true" /> {filtered.length} {filtered.length === 1 ? 'esfera en el pino' : 'esferas en el pino'}</p>
+            <p role="status"><Snowflake size={15} aria-hidden="true" /> {t.count(filtered.length)}</p>
           </div>
         )}
-        {notice && <p className="notice" role="alert"><CircleAlert size={17} />{notice}</p>}
+        {notice && <p className="notice" role="alert"><CircleAlert size={17} />{t[notice]}</p>}
       </main>
 
       <MusicToggle />
@@ -242,5 +270,6 @@ export function App() {
       {overlay === 'create' && <CreateDialog onCreate={addStory} onClose={() => setOverlay(null)} />}
       {overlay === 'reader' && focus && <StoryDialog reader={reader} focus={focus} closing={closing} onClose={closeReader} />}
     </div>
+    </LanguageContext.Provider>
   )
 }

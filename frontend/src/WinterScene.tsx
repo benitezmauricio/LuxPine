@@ -3,14 +3,13 @@ import type { CSSProperties, ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Snowflake } from 'lucide-react'
 import type { Summary } from './stories'
 import { displayStoryText } from './stories'
+import { useCopy } from './i18n'
 import city from './assets/winter-village.png'
 import tree from './assets/winter-tree.png'
 import { Crossing } from './WinterWalkers'
 
 const branchPositions = [
-  [46, 33], [57, 43], [38, 55], [52, 62], [66, 67],
-  [51, 26], [44, 46], [51, 51], [60, 55], [32, 66],
-  [57, 69], [42, 70], [70, 73], [31, 73], [49, 73],
+  [50, 29], [41, 43], [63, 43], [37, 57], [64, 57], [33, 71], [61, 71],
 ] as const
 
 export const ornamentsPerPage = branchPositions.length
@@ -55,6 +54,7 @@ function holidayCountdown(now: Date) {
 }
 
 function Countdown() {
+  const t = useCopy()
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000)
@@ -64,8 +64,8 @@ function Countdown() {
   return (
     <div className={'countdown-sign' + (time ? '' : ' is-christmas')}>
       <div className="sign-plate">
-        <span className="sign-title"><Snowflake size={11} aria-hidden="true" /> Navidad</span>
-        <strong>{time ? <>{time.days}<small> d</small><span> · </span>{time.hours}<small> h</small></> : '¡Feliz Navidad!'}</strong>
+        <span className="sign-title"><Snowflake size={11} aria-hidden="true" /> {t.christmas}</span>
+        <strong>{time ? <>{time.days}<small> {t.days}</small><span> · </span>{time.hours}<small> {t.hours}</small></> : t.merry}</strong>
       </div>
     </div>
   )
@@ -102,8 +102,9 @@ interface SceneProps {
 }
 
 export function WinterScene({ stories, focus, zoomed, onSelect, page, pageCount, onPage, children }: SceneProps) {
+  const t = useCopy()
   return (
-    <section className="winter-frame" aria-label="Árbol de Navidad">
+    <section className="winter-frame" aria-label={t.tree}>
       <div className="winter-window">
         <div
           className={'winter-world' + (zoomed ? ' is-zoomed' : '')}
@@ -133,9 +134,9 @@ export function WinterScene({ stories, focus, zoomed, onSelect, page, pageCount,
                   } as CSSProperties
                   return (
                     <button className="ornament-button" id={'ornament-' + story.id} key={story.id} style={style} type="button"
-                      onClick={(event) => onSelect(story, focusSphere(event.currentTarget, story.ornament_color))} aria-label={'Leer ' + title}>
+                      onClick={(event) => onSelect(story, focusSphere(event.currentTarget, story.ornament_color))} aria-label={t.read(title)}>
                       <span aria-hidden="true" className="ornament-glass" />
-                      <span className="ornament-tooltip" aria-hidden="true">{title}</span>
+                      <span className="ornament-title" aria-hidden="true">{title}</span>
                     </button>
                   )
                 })}
@@ -152,10 +153,10 @@ export function WinterScene({ stories, focus, zoomed, onSelect, page, pageCount,
         </div>
         {children}
         {pageCount > 1 && (
-          <nav className="scene-pagination" aria-label="Páginas de esferas">
-            <button className="icon-button" disabled={page === 0} onClick={() => onPage(page - 1)} aria-label="Página anterior"><ArrowLeft size={16} /></button>
+          <nav className="scene-pagination" aria-label={t.pages}>
+            <button className="icon-button" disabled={page === 0} onClick={() => onPage(page - 1)} aria-label={t.prevPage}><ArrowLeft size={16} /></button>
             <span>{page + 1} / {pageCount}</span>
-            <button className="icon-button" disabled={page === pageCount - 1} onClick={() => onPage(page + 1)} aria-label="Página siguiente"><ArrowRight size={16} /></button>
+            <button className="icon-button" disabled={page === pageCount - 1} onClick={() => onPage(page + 1)} aria-label={t.nextPage}><ArrowRight size={16} /></button>
           </nav>
         )}
       </div>
