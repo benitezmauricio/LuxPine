@@ -26,9 +26,9 @@ The story engine uses **Groq** through an OpenAI-compatible client and falls bac
 
 ## Screenshots
 
-![LuxPine's interactive tree with ornaments, audience filters, and pagination](docs/assets/luxpine-tree.jpg)
+![LuxPine's interactive tree with the English interface and audience filters](docs/assets/luxpine-tree-en.jpg)
 
-![The LuxPine reader displaying the first scene of an illustrated story](docs/assets/luxpine-reader.jpg)
+![The first illustrated scene of The Little Fox and the Star of Purmamarca in English](docs/assets/luxpine-reader-en.jpg)
 
 ## Monorepo structure
 
