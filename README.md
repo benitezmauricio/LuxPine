@@ -1,78 +1,78 @@
 # LuxPine
 
-![Pino navideño iluminado con historias ilustradas en un pueblo nevado](docs/assets/luxpine-banner.png)
+![A lit Christmas tree with illustrated stories in a snowy village](docs/assets/luxpine-banner.png)
 
-[Probar en vivo](#probar-en-vivo) · [Capturas](#capturas) · [Arranque en local](#arranque-en-local) · [Arquitectura](#arquitectura) · [Modelo de datos](#diagrama-uml-modelo-de-dominio) · [Agente ASI:One](#agente-fetchai--asione) · [Despliegue](#despliegue-en-render-y-vercel)
+**English** · [Español](README.es.md)
 
-LuxPine convierte ideas navideñas en historias ilustradas de tres escenas. Cada relato queda guardado como una esfera luminosa en un pino compartido. La web se puede usar sin crear una cuenta.
+[Try it live](#try-it-live) · [Screenshots](#screenshots) · [Local setup](#local-setup) · [Architecture](#architecture) · [Data model](#uml-diagram--domain-model) · [ASI:One agent](#fetchai-agent--asione) · [Deployment](#deployment-on-render-and-vercel)
 
-El motor narrativo usa **Groq** mediante un cliente compatible con OpenAI, con respaldo local ante fallos o falta de credenciales.
+LuxPine turns Christmas ideas into illustrated stories in three scenes. Each story becomes a glowing ornament on a shared tree. The web app is open to visitors without an account.
 
-[Web en Vercel](https://luxpine.vercel.app) · [Agente en Agentverse (`@luxpine-agent`)](https://agentverse.ai/agents/details/agent1qdvlkld9lkqy9t28n503jwwrqx0npdej9npg3t09dpea7u42f9mnxenwlqj/profile) · [API Healthcheck](https://luxpine-api.onrender.com/api/v1/health) · [API Historias](https://luxpine-api.onrender.com/api/v1/stories)
+The story engine uses **Groq** through an OpenAI-compatible client and falls back to a local generator if credentials are missing or generation fails.
 
-- Pino interactivo con un lector de tres escenas por esfera.
-- Creación desde la web o por chat con `@luxpine-agent` en ASI:One.
-- Interfaz ES/EN, traducción automática con caché en PostgreSQL y etiqueta del idioma original.
-- Filtros por público, títulos visibles, paginación y estado «Próximamente» para categorías vacías.
-- Reintentos automáticos mientras despierta la API en Render y reconexión al recuperar la red.
+[Web app on Vercel](https://luxpine.vercel.app) · [Agent on Agentverse (`@luxpine-agent`)](https://agentverse.ai/agents/details/agent1qdvlkld9lkqy9t28n503jwwrqx0npdej9npg3t09dpea7u42f9mnxenwlqj/profile) · [API health check](https://luxpine-api.onrender.com/api/v1/health) · [Stories API](https://luxpine-api.onrender.com/api/v1/stories)
 
-## Probar en vivo
+- Interactive tree with a three-scene reader for each ornament.
+- Story creation through the web app or by chatting with `@luxpine-agent` on ASI:One.
+- Spanish and English interface, automatic translation cached in PostgreSQL, and an original-language label.
+- Audience filters, visible story titles, pagination, and a “Coming soon” message for empty categories.
+- Automatic retries while the API wakes up on Render, plus reconnection when the network returns.
 
-1. Abrí la [web](https://luxpine.vercel.app), alterná ES/EN, filtrá por público y elegí una esfera para recorrer sus tres escenas.
-2. Usá **Crear nueva esfera** para guardar una historia a partir de tu idea.
-3. En [ASI:One](https://asi1.ai/), buscá `@luxpine-agent` y mandale una idea. Su respuesta incluye las tres escenas y un enlace a la esfera.
+## Try it live
 
-## Capturas
+1. Open the [web app](https://luxpine.vercel.app), switch between ES and EN, filter by audience, and select an ornament to read its three scenes.
+2. Select **Create a new ornament** to save a story based on your idea.
+3. On [ASI:One](https://asi1.ai/), find `@luxpine-agent` and send it a story idea. The reply includes all three scenes and a link to the ornament.
 
-![Pino interactivo de LuxPine con sus esferas, filtros y paginación](docs/assets/luxpine-tree.jpg)
+## Screenshots
 
-![Lector de LuxPine abierto en la primera escena de una historia ilustrada](docs/assets/luxpine-reader.jpg)
+![LuxPine's interactive tree with ornaments, audience filters, and pagination](docs/assets/luxpine-tree.jpg)
 
-## Estructura del monorepo
+![The LuxPine reader displaying the first scene of an illustrated story](docs/assets/luxpine-reader.jpg)
 
-| Ruta | Contenido |
+## Monorepo structure
+
+| Path | Contents |
 | --- | --- |
-| [`frontend/`](frontend/) | Pino interactivo, lector ilustrado y formulario de creación. |
-| [`backend/`](backend/) | API, motor narrativo, modelos de PostgreSQL, migraciones y regeneración opcional de ilustraciones. |
-| [`backend/agent.py`](backend/agent.py) | Punto de entrada del agente de Fetch.ai. Recibe mensajes de chat, llama a FastAPI y envía la telemetría. |
-| [`docs/`](docs/) | Recursos de documentación y banner del proyecto. |
+| [`frontend/`](frontend/) | Interactive tree, illustrated story reader, and story creation form. |
+| [`backend/`](backend/) | API, story engine, PostgreSQL models, migrations, and optional illustration regeneration. |
+| [`backend/agent.py`](backend/agent.py) | Fetch.ai agent entry point. It receives chat messages, calls FastAPI, and sends telemetry. |
+| [`docs/`](docs/) | Documentation assets and the project banner. |
 
-## Autor y contexto
+## Author and context
 
-| Desarrollador | Rol | Evento |
+| Developer | Role | Event |
 | --- | --- | --- |
-| [@benitezmauricio](https://github.com/benitezmauricio) | Desarrollador Full Stack e Integración de Agentes IA | Hackathon Merry Shipmas |
+| [@benitezmauricio](https://github.com/benitezmauricio) | Full-stack development and AI agent integration | Merry Shipmas hackathon |
 
-## Stack tecnológico
+## Tech stack
 
-| Capa | Tecnologías y función |
+| Layer | Technologies and purpose |
 | --- | --- |
-| Frontend | React, Vite, TypeScript y Tailwind CSS. Playlist MP3 con respaldo instrumental por Web Audio API. |
-| Backend | Python 3.11+, FastAPI, Uvicorn, SQLAlchemy y Pydantic. |
-| Base de datos | PostgreSQL con las tablas `stories` y `story_scenes`. |
-| Agente e IA | Fetch.ai `uagents`, Agentverse Mailbox y Chat Protocol para ASI:One. Groq con respaldo local. |
-| Telemetría | API de ingesta de Merry Shipmas. El agente autentica el envío con `MS_INGEST_KEY` y reporta un identificador derivado por HMAC. |
+| Frontend | React, Vite, TypeScript, and Tailwind CSS. MP3 playlist with an instrumental Web Audio API fallback. |
+| Backend | Python 3.11+, FastAPI, Uvicorn, SQLAlchemy, and Pydantic. |
+| Database | PostgreSQL with the `stories` and `story_scenes` tables. |
+| Agent and AI | Fetch.ai `uagents`, Agentverse Mailbox, and the Chat Protocol for ASI:One. Groq with local fallback. |
+| Telemetry | Merry Shipmas ingestion API. The agent authenticates with `MS_INGEST_KEY` and sends an HMAC-derived identifier. |
 
-## Arquitectura
+## Architecture
 
 ```mermaid
 flowchart LR
-    Web["Usuario web"] --> Frontend["Frontend (React + Vite)"]
-    Frontend -->|HTTP / JSON| API["FastAPI · respaldo narrativo local"]
-    Chat["Usuario ASI:One"] --> Mailbox["Agentverse Mailbox (Fetch.ai)"]
-    Mailbox -->|Agent Chat Protocol| Agent["Agente Fetch.ai (backend.agent)"]
+    Web["Web user"] --> Frontend["Frontend (React + Vite)"]
+    Frontend -->|HTTP / JSON| API["FastAPI · local story fallback"]
+    Chat["ASI:One user"] --> Mailbox["Agentverse Mailbox (Fetch.ai)"]
+    Mailbox -->|Agent Chat Protocol| Agent["Fetch.ai agent (backend.agent)"]
     Agent -->|HTTP / JSON| API
-    API --> DB[("PostgreSQL · relatos, escenas y caché de traducción")]
-    API -->|Generación y traducción| Groq["Groq"]
-    API -.-> Images["Proveedor de imágenes opcional"]
-    Agent -->|MS_INGEST_KEY| Telemetry["Telemetría Merry Shipmas"]
+    API --> DB[("PostgreSQL · stories, scenes, and translation cache")]
+    API -->|Generation and translation| Groq["Groq"]
+    API -.-> Images["Optional image provider"]
+    Agent -->|MS_INGEST_KEY| Telemetry["Merry Shipmas telemetry"]
 ```
 
-La web y el agente comparten la API REST. El lector usa ilustraciones locales cuando la escena carece de imagen remota o esa imagen no carga.
+The web app and the agent share the REST API. The reader uses local illustrations when a scene has no remote image or the image fails to load.
 
-<a name="diagrama-uml-modelo-de-dominio"></a>
-
-## Diagrama UML — Modelo de dominio
+## UML diagram — Domain model
 
 ```mermaid
 classDiagram
@@ -103,61 +103,61 @@ classDiagram
         TEXT image_prompt
         TEXT image_url
     }
-    Story "1" *-- "0..3" StoryScene : contiene
+    Story "1" *-- "0..3" StoryScene : contains
 ```
 
-`Story` y `StoryScene` corresponden a `stories` y `story_scenes`. Los números entre corchetes indican límites de `VARCHAR`, por elemento en `palette`. `story_id` referencia a `stories.id` con borrado en cascada. Admiten nulos `author_name`, `prompt_seed`, `language`, `audience`, `translations`, `image_prompt` e `image_url`.
+`Story` and `StoryScene` map to `stories` and `story_scenes`. Brackets show `VARCHAR` length limits. For `palette`, the limit applies to each element. `story_id` references `stories.id` with cascading deletion. Nullable fields include `author_name`, `prompt_seed`, `language`, `audience`, `translations`, `image_prompt`, and `image_url`.
 
-La API exige tres escenas por historia. PostgreSQL restringe `scene_order` a 1–3 y garantiza su unicidad por historia. `tree_slot` es positivo y único, `source` admite `WEB` o `ASI_ONE` y `created_at` usa `now()` por defecto. La caché por idioma vive en `stories.translations` como JSONB.
+The API requires three scenes per story. PostgreSQL limits `scene_order` to 1–3 and enforces uniqueness within each story. `tree_slot` is positive and unique, `source` accepts `WEB` or `ASI_ONE`, and `created_at` defaults to `now()`. Translations are cached by language in the `stories.translations` JSONB column.
 
-## Arranque en local
+## Local setup
 
-Necesitás Python 3.11+, PostgreSQL en ejecución y Node.js 20.19+ o 22.12+ para el frontend. Ejecutá los comandos de PowerShell desde la raíz del proyecto.
+You need Python 3.11+, a running PostgreSQL instance, and Node.js 20.19+ or 22.12+ for the frontend. Run these PowerShell commands from the repository root.
 
-### Configuración y carga inicial
+### Configuration and seed data
 
-Si estás configurando el proyecto por primera vez, creá el entorno virtual y copiá la plantilla de configuración. El comando conserva un `.env` que ya exista.
+On first setup, create a virtual environment and copy the configuration template. The command preserves an existing `.env` file.
 
 ```powershell
 if (-not (Test-Path .\.venv)) { python -m venv .venv }
 if (-not (Test-Path .\.env)) { Copy-Item .env.example .env }
 ```
 
-Configurá `DATABASE_URL` en el `.env` de la raíz. El rol de PostgreSQL necesita permisos para crear y actualizar tablas, además de leer y guardar historias.
+Set `DATABASE_URL` in the root `.env`. The PostgreSQL role needs permission to create and update tables, as well as read and save stories.
 
-| Variable | Servicio | Cuándo se configura | Propósito |
+| Variable | Service | When to set it | Purpose |
 | --- | --- | --- | --- |
-| `DATABASE_URL` | API | Requerida | Conexión a PostgreSQL. |
-| `ALLOWED_ORIGINS` | API | Si el frontend usa otro origen | Orígenes CORS separados por comas. |
-| `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | API | Para habilitar Groq | Clave, URL compatible con OpenAI y modelo para generación y traducción. |
-| `IMAGE_PROVIDER`, `IMAGE_BASE_URL`, `IMAGE_MODEL` | API | Opcionales | Adaptador, URL y modelo para ilustraciones remotas. |
-| `IMAGE_API_KEY` | API | Si el proveedor de imágenes la exige | Autenticación del adaptador. |
-| `AGENTVERSE_API_KEY` | Agente | Para el registro automático | Registra el Mailbox en Agentverse. |
-| `LUXPINE_AGENT_SEED` | Agente | Opcional en local, estable en producción | Conserva la dirección pública del agente. |
-| `LUXPINE_API_URL`, `LUXPINE_PUBLIC_URL` | Agente | Para despliegue | URL de FastAPI y base de los enlaces a esferas. |
-| `MS_INGEST_KEY` | Agente | Para habilitar telemetría | Autentica la ingesta de Merry Shipmas. |
-| `PORT` | API, Agente | Lo asigna Render | Puerto HTTP del servicio. |
-| `VITE_API_URL` | Frontend | Para despliegue | URL pública de FastAPI. |
+| `DATABASE_URL` | API | Required | PostgreSQL connection. |
+| `ALLOWED_ORIGINS` | API | When the frontend uses another origin | Comma-separated CORS origins. |
+| `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | API | To enable Groq | API key, OpenAI-compatible base URL, and model for generation and translation. |
+| `IMAGE_PROVIDER`, `IMAGE_BASE_URL`, `IMAGE_MODEL` | API | Optional | Adapter, base URL, and model for remote illustrations. |
+| `IMAGE_API_KEY` | API | When the image provider requires it | Authenticates the adapter. |
+| `AGENTVERSE_API_KEY` | Agent | For automatic registration | Registers the Mailbox on Agentverse. |
+| `LUXPINE_AGENT_SEED` | Agent | Optional locally, stable in production | Preserves the agent's public address. |
+| `LUXPINE_API_URL`, `LUXPINE_PUBLIC_URL` | Agent | For deployment | FastAPI URL and base URL for ornament links. |
+| `MS_INGEST_KEY` | Agent | To enable telemetry | Authenticates requests to Merry Shipmas. |
+| `PORT` | API, Agent | Assigned by Render | Service HTTP port. |
+| `VITE_API_URL` | Frontend | For deployment | Public FastAPI URL. |
 
-Para usar Groq, configurá las tres variables `LLM_*` con base `https://api.groq.com/openai/v1`. Si faltan credenciales o falla la generación, la API usa el motor narrativo local.
+To use Groq, set all three `LLM_*` variables with `https://api.groq.com/openai/v1` as the base URL. If credentials are missing or generation fails, the API uses the local story engine.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
 ```
 
-FastAPI prepara el esquema al arrancar. Para cargar tres historias de muestra de forma opcional e idempotente, ejecutá `.\.venv\Scripts\python.exe -m backend.app.seed`.
+FastAPI prepares the schema at startup. To load three sample stories, optionally run `.\.venv\Scripts\python.exe -m backend.app.seed`. Running the command again does not create duplicates.
 
-### Terminal 1 — API FastAPI
+### Terminal 1 — FastAPI
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Abrí la [documentación interactiva](http://127.0.0.1:8000/docs) o consultá el [estado de la API](http://127.0.0.1:8000/api/v1/health) para verificar la conexión con PostgreSQL. CORS admite `http://localhost:5173` por defecto. Si usás otros orígenes de frontend, agregalos a `ALLOWED_ORIGINS` separados por comas.
+Open the [interactive API docs](http://127.0.0.1:8000/docs) or check the [API health endpoint](http://127.0.0.1:8000/api/v1/health) to verify the PostgreSQL connection. CORS allows `http://localhost:5173` by default. Add other frontend origins to `ALLOWED_ORIGINS`, separated by commas.
 
-### Terminal 2 — Agente Fetch.ai
+### Terminal 2 — Fetch.ai agent
 
-Con la API en ejecución, completá la [configuración de Agentverse](#agente-fetchai--asione) y arrancá el agente.
+With the API running, complete the [Agentverse setup](#fetchai-agent--asione) and start the agent.
 
 ```powershell
 .\.venv\Scripts\python.exe -m backend.agent
@@ -165,50 +165,50 @@ Con la API en ejecución, completá la [configuración de Agentverse](#agente-fe
 
 ### Terminal 3 — Frontend
 
-Instalá las dependencias con el archivo de bloqueo del frontend y arrancá Vite.
+Install the frontend dependencies from the lockfile and start Vite.
 
 ```powershell
 npm.cmd --prefix frontend ci
 npm.cmd --prefix frontend run dev
 ```
 
-Abrí [http://localhost:5173](http://localhost:5173). Definí `VITE_API_URL` antes de arrancar Vite para fijar la URL de la API. Si no está configurada, el frontend local usa `http://localhost:8000` por defecto y permite cambiarlo desde el indicador de conexión.
+Open [http://localhost:5173](http://localhost:5173). Set `VITE_API_URL` before starting Vite to specify the API URL. Otherwise, the local frontend defaults to `http://localhost:8000` and lets you change it from the connection indicator.
 
-## Ilustraciones por escena y traducciones
+## Scene illustrations and translations
 
-En producción, el lector usa ilustraciones locales y la integración con un proveedor de imágenes está pendiente. El adaptador opcional se activa con `IMAGE_PROVIDER=openai` y espera una URL HTTPS pública y permanente en `data[0].url` de `POST /images/generations`. La API guarda la descripción visual y la URL disponible por escena.
+The production reader uses local illustrations. An external image provider has yet to be connected. The optional adapter uses `IMAGE_PROVIDER=openai` and expects a permanent public HTTPS URL in `data[0].url` from `POST /images/generations`. The API stores each scene's visual description and image URL when available.
 
-Para preparar el esquema manualmente, usá `python -m backend.app.migrate`. Con el proveedor de imágenes configurado, podés actualizar las ilustraciones de una historia con `python -m backend.app.regenerate_images UUID_DE_LA_HISTORIA`.
+To prepare the schema manually, run `python -m backend.app.migrate`. With an image provider configured, you can update a story's illustrations with `python -m backend.app.regenerate_images UUID_DE_LA_HISTORIA`.
 
-Al abrir una historia en otro idioma, el lector usa la traducción guardada o envía `POST /api/v1/stories/{id}/translations` con `language` igual a `es` o `en`. El texto original sigue visible durante la traducción. PostgreSQL guarda el resultado por idioma, y el pino aprovecha los títulos ya traducidos.
+When you open a story in another language, the reader uses the cached translation if available or sends `POST /api/v1/stories/{id}/translations` with `language` set to `es` or `en`. The original text stays visible while translation is in progress. PostgreSQL stores the result by language, and the tree displays translated titles when available.
 
-## Agente Fetch.ai / ASI:One
+## Fetch.ai agent / ASI:One
 
-1. Definí una `LUXPINE_AGENT_SEED` privada y estable para conservar la dirección del agente. En local podés dejarla vacía. En ese caso, uAgents guarda y reutiliza la identidad en `private_keys.json`, excluido de Git.
-2. Arrancá la API y el agente. Copiá de la consola el enlace del **Agent Inspector** y la dirección pública del agente (`agent1…`).
-3. El agente intenta registrar el Mailbox al arrancar si configurás `AGENTVERSE_API_KEY`. Para conectarlo manualmente en local, abrí el Inspector con tu sesión de Agentverse y seleccioná **Connect → Mailbox**.
-4. En [ASI:One](https://asi1.ai/), buscá el agente por su nombre o handle y mandale una idea. La respuesta trae el título, las tres escenas y un enlace directo a la esfera. Ese enlace usa `LUXPINE_PUBLIC_URL`, con la URL de Vercel como valor predeterminado.
-5. Consultá `GET /api/v1/stories` para verificar la historia con origen `ASI_ONE`. Si configuraste `MS_INGEST_KEY`, verificá la recepción en el panel de Merry Shipmas.
+1. Set a stable, private `LUXPINE_AGENT_SEED` to keep the same agent address. You can leave it unset locally, in which case uAgents stores and reuses the identity in the Git-ignored `private_keys.json` file.
+2. Start the API and agent. Copy the **Agent Inspector** link and public agent address (`agent1…`) from the console.
+3. The agent attempts to register its Mailbox at startup when `AGENTVERSE_API_KEY` is set. To connect it manually during local setup, sign in to Agentverse, open the Inspector, and select **Connect → Mailbox**.
+4. On [ASI:One](https://asi1.ai/), find the agent by name or handle and send it an idea. The reply includes the title, all three scenes, and a direct link to the ornament. The link uses `LUXPINE_PUBLIC_URL` and defaults to the Vercel URL.
+5. Check `GET /api/v1/stories` for the story with source `ASI_ONE`. If you set `MS_INGEST_KEY`, verify telemetry in the Merry Shipmas dashboard.
 
-El flujo se validó en vivo con el generador local: respuesta en ASI:One, historia guardada en PostgreSQL y telemetría recibida por Merry Shipmas. La configuración del LLM se administra en el servicio de la API.
+The live flow was verified with the local generator. ASI:One returned the story, PostgreSQL saved it, and Merry Shipmas received telemetry. The LLM is configured in the API service.
 
-## Despliegue en Render y Vercel
+## Deployment on Render and Vercel
 
-Configurá dos Web Services de Python en Render, ambos desde la raíz del repositorio y con el build `pip install -r backend/requirements.txt`. Usá una instancia PostgreSQL accesible desde la API.
+Create two Python Web Services on Render. Use the repository root and `pip install -r backend/requirements.txt` as the build command for both. Use a PostgreSQL instance that the API can reach.
 
-| Servicio | Comando de inicio | Ruta de healthcheck |
+| Service | Start command | Health check path |
 | --- | --- | --- |
 | API | `python -m uvicorn backend.app.main:app --host 0.0.0.0 --port "$PORT"` | `/api/v1/health` |
-| Agente | `python -m backend.agent` | `/health` |
+| Agent | `python -m backend.agent` | `/health` |
 
-- **API en Render.** Configurá la conexión con `DATABASE_URL`, el origen HTTPS de Vercel en `ALLOWED_ORIGINS` y las variables `LLM_*` para Groq. El healthcheck verifica que PostgreSQL permita consultar las tablas de historias y escenas.
-- **Agente en Render.** Configurá `LUXPINE_AGENT_SEED` con una semilla privada estable, `AGENTVERSE_API_KEY` para el Mailbox, `MS_INGEST_KEY` para telemetría, `LUXPINE_API_URL` con la URL HTTPS de la API y `LUXPINE_PUBLIC_URL` con la URL de Vercel. Render define `PORT`. El proceso sirve `/` y `/health` en ese puerto mientras uAgents atiende el Mailbox. El healthcheck mide la disponibilidad del proceso y el registro del Mailbox se verifica en los logs de arranque.
-- **Frontend en Vercel.** Elegí el preset Vite con directorio raíz `frontend`, build `npm run build` y salida `dist`. Configurá `VITE_API_URL` con la URL HTTPS de la API de Render. Guardá las credenciales en el servicio correspondiente de Render.
+- **API on Render.** Set the database connection in `DATABASE_URL`, the Vercel HTTPS origin in `ALLOWED_ORIGINS`, and the `LLM_*` variables for Groq. The health check verifies that PostgreSQL can query the story and scene tables.
+- **Agent on Render.** Set a stable, private `LUXPINE_AGENT_SEED`, `AGENTVERSE_API_KEY` for the Mailbox, `MS_INGEST_KEY` for telemetry, `LUXPINE_API_URL` to the HTTPS API URL, and `LUXPINE_PUBLIC_URL` to the Vercel URL. Render sets `PORT`. The process serves `/` and `/health` on that port while uAgents handles the Mailbox. The health check reports process availability. Check the startup logs for Mailbox registration.
+- **Frontend on Vercel.** Select the Vite preset, with `frontend` as the root directory, `npm run build` as the build command, and `dist` as the output directory. Point `VITE_API_URL` to the HTTPS API URL on Render. Store credentials in the corresponding Render service.
 
-Si Agentverse informa `Agent mailbox not found`, compará la dirección pública `agent1…` del log de Render con la dirección registrada en Agentverse. Si falta el Mailbox, podés crearlo desde el Inspector local con **Connect → Mailbox** usando la misma `LUXPINE_AGENT_SEED` de Render. Después de conectarlo, detené el agente local y reiniciá el servicio en Render.
+If Agentverse reports `Agent mailbox not found`, compare the public `agent1…` address in the Render log with the address registered on Agentverse. To create a missing Mailbox, use the same `LUXPINE_AGENT_SEED` as Render and select **Connect → Mailbox** from the local Inspector. Then stop the local agent and restart the service on Render.
 
-Para verificar el despliegue, consultá `/api/v1/health` en la API y `/health` en el agente. Abrí Vercel y comprobá que el árbol cargue las historias de la API.
+To verify the deployment, check `/api/v1/health` on the API and `/health` on the agent. Open the Vercel app and verify that the tree loads stories from the API.
 
-Render Free suspende un servicio después de 15 minutos sin tráfico entrante. Antes de la demo, abrí la URL del agente para despertarlo y confirmá en ASI:One que responde. [Render Web Services](https://render.com/docs/web-services) · [Render Free](https://render.com/docs/free) · [Vite en Vercel](https://vercel.com/docs/frameworks/frontend/vite)
+Render Free spins down a service after 15 minutes without incoming traffic. Before the demo, open the agent's URL to wake it up and verify that it responds on ASI:One. [Render Web Services](https://render.com/docs/web-services) · [Render Free](https://render.com/docs/free) · [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite)
 
-[Guía oficial de Fetch.ai para el protocolo de chat y el Mailbox](https://innovationlab.fetch.ai/resources/docs/examples/chat-protocol/asi-compatible-uagents) · [Licencia MIT](LICENSE)
+[Official Fetch.ai guide to the Chat Protocol and Mailbox](https://innovationlab.fetch.ai/resources/docs/examples/chat-protocol/asi-compatible-uagents) · [MIT license](LICENSE)
