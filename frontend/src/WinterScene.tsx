@@ -1,19 +1,55 @@
 import { useContext, useEffect, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Snowflake } from 'lucide-react'
-import type { Summary } from './stories'
+import type { AudienceFilter, Summary } from './stories'
 import { displayStoryText } from './stories'
 import { LanguageContext, useCopy } from './i18n'
 import city from './assets/winter-village.png'
 import tree from './assets/winter-tree.png'
 import { Crossing } from './WinterWalkers'
 
-const branchPositions = [
-  [50, 29], [41, 43], [63, 43], [37, 57], [64, 57], [33, 71], [61, 71],
+const branchRows = [
+  [[50, 25.5]],
+  [[39, 37.5], [61, 38.4]],
+  [[30, 49.8], [50, 50.4], [70, 51.1]],
+  [[22, 62.1], [40.7, 62.8], [59.3, 63.1], [78, 63.8]],
+  [[17, 75.5], [39, 75], [61, 75.7], [83, 76.6]],
 ] as const
 
-export const ornamentsPerPage = branchPositions.length
+const ornamentPalette = {
+  crimson: '#a52038',
+  brick: '#983c32',
+  emerald: '#147651',
+  leaf: '#52782e',
+  lime: '#81962d',
+  sky: '#287eb1',
+  cobalt: '#2e52ab',
+  violet: '#6b2d97',
+  gold: '#c18a28',
+  champagne: '#c6a260',
+}
+
+const pageColors = [
+  ['crimson', 'cobalt', 'emerald', 'violet', 'brick', 'champagne', 'sky', 'lime', 'sky', 'leaf', 'gold', 'violet', 'champagne', 'sky'],
+  ['violet', 'lime', 'champagne', 'brick', 'sky', 'emerald', 'gold', 'violet', 'crimson', 'champagne', 'cobalt', 'leaf', 'cobalt', 'crimson'],
+  ['brick', 'gold', 'violet', 'sky', 'leaf', 'sky', 'crimson', 'gold', 'violet', 'emerald', 'lime', 'cobalt', 'crimson', 'champagne'],
+  ['emerald', 'champagne', 'cobalt', 'crimson', 'violet', 'leaf', 'champagne', 'sky', 'gold', 'brick', 'crimson', 'lime', 'violet', 'cobalt'],
+] as const satisfies readonly (readonly (keyof typeof ornamentPalette)[])[]
+
+export const ornamentsPerPage = branchRows.flat().length
 export type OrbFocus = { x: number; y: number; radius: number; color: string }
+
+function branchPositions(count: number) {
+  let offset = 0
+  return branchRows.flatMap((row) => {
+    const occupied = row.slice(0, Math.max(0, count - offset))
+    offset += row.length
+    if (!occupied.length) return []
+    // Center a partial row using the same spacing as a full one.
+    const shift = 50 - (occupied[0][0] + occupied[occupied.length - 1][0]) / 2
+    return occupied.map(([x, y]) => ({ x: x + shift, y }))
+  })
+}
 
 const snowflakes = Array.from({ length: 42 }, (_, index) => ({
   x: (index * 37.91 + 11) % 100,
@@ -77,7 +113,10 @@ export function safeColor(color: string, fallback = '#dca954') {
 
 export function focusSphere(element: HTMLElement | null, color: string): OrbFocus {
   const rect = element?.querySelector('.ornament-glass')?.getBoundingClientRect()
-  if (rect) return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, radius: rect.width / 2, color: safeColor(color) }
+  if (rect) {
+    const visibleColor = element?.style.getPropertyValue('--ornament') || color
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, radius: rect.width / 2, color: safeColor(visibleColor) }
+  }
   return { x: window.innerWidth / 2, y: window.innerHeight * 0.48, radius: 14, color: safeColor(color) }
 }
 
@@ -94,6 +133,8 @@ interface SceneProps {
   stories: Summary[]
   focus: OrbFocus | null
   zoomed: boolean
+  filter: AudienceFilter
+  selectedStoryId?: string
   onSelect: (story: Summary, focus: OrbFocus) => void
   onPrepare: (id: string) => void
   page: number
@@ -102,9 +143,11 @@ interface SceneProps {
   children?: ReactNode
 }
 
-export function WinterScene({ stories, focus, zoomed, onSelect, onPrepare, page, pageCount, onPage, children }: SceneProps) {
+export function WinterScene({ stories, focus, zoomed, filter, selectedStoryId, onSelect, onPrepare, page, pageCount, onPage, children }: SceneProps) {
   const t = useCopy()
   const language = useContext(LanguageContext)
+  const positions = branchPositions(stories.length)
+  const colors = pageColors[page % pageColors.length]
   return (
     <section className="winter-frame" aria-label={t.tree}>
       <div className="winter-window">
@@ -124,18 +167,17 @@ export function WinterScene({ stories, focus, zoomed, onSelect, onPrepare, page,
                   <i key={index} className={index === 0 ? 'star-twinkle' : ''} style={{ left: left + '%', top: top + '%', animationDelay: -(index * 0.71) + 's' }} />
                 ))}
               </div>
-              <div className="ornaments">
+              <div className="ornaments" key={filter + ':' + page}>
                 {stories.map((story, index) => {
-                  const point = branchPositions[index]
+                  const { x, y } = positions[index]
                   const title = displayStoryText(story.translated_titles?.[language] ?? story.title)
                   const style = {
-                    left: point[0] + '%', top: point[1] + '%',
-                    '--ornament': safeColor(story.ornament_color),
-                    '--ornament-delay': index * 35 + 'ms',
-                    '--ornament-size': index % 3 === 0 ? '3.94cqh' : '3.31cqh',
+                    left: x + '%', top: y + '%',
+                    '--ornament': ornamentPalette[colors[index]],
                   } as CSSProperties
                   return (
                     <button className="ornament-button" id={'ornament-' + story.id} key={story.id} style={style} type="button"
+                      aria-haspopup="dialog" aria-expanded={selectedStoryId === story.id}
                       onFocus={() => onPrepare(story.id)} onPointerEnter={(event) => { if (event.pointerType === 'mouse') onPrepare(story.id) }}
                       onClick={(event) => onSelect(story, focusSphere(event.currentTarget, story.ornament_color))} aria-label={t.read(title)}>
                       <span aria-hidden="true" className="ornament-glass" />

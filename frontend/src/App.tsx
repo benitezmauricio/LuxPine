@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
 import { ChevronDown, CircleAlert, LoaderCircle, Plus, Snowflake } from 'lucide-react'
 import { canChangeApi, createStory, initialApi, listStories, loadAudiences, readStory, saveApi, saveAudiences } from './api'
 import { ConnectionDialog, CreateDialog, StoryDialog, orbTransitionMs } from './Dialogs'
@@ -224,12 +223,8 @@ export function App() {
 
   function selectFilter(value: AudienceFilter) {
     if (value === filter) return
-    const apply = () => { setFilter(value); setPage(0) }
-    if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      document.startViewTransition(() => flushSync(apply))
-    } else {
-      apply()
-    }
+    setFilter(value)
+    setPage(0)
   }
 
   async function addStory(input: StoryInput, onSave: (illustrations: boolean) => void) {
@@ -297,6 +292,7 @@ export function App() {
 
       <main aria-label={t.main}>
         <WinterScene stories={visible} focus={focus} zoomed={overlay === 'reader' && !closing}
+          filter={filter} selectedStoryId={overlay === 'reader' ? reader?.story.id : undefined}
           onPrepare={(id) => { void prepareStory(id).catch(() => {}) }} onSelect={(story, point) => void openStory(story, point)}
           page={currentPage} pageCount={pageCount} onPage={setPage}>
           {status === 'checking' && (
