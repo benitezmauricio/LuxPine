@@ -40,9 +40,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .filters.language-switch button { padding-inline: clamp(5px, 1.3vw, 10px); }
 
 .brand { display: inline-flex; align-items: center; gap: calc(9 * var(--hud-unit)); color: var(--ink); text-decoration: none; padding: calc(5 * var(--hud-unit)) calc(11 * var(--hud-unit)) calc(5 * var(--hud-unit)) calc(5 * var(--hud-unit)); border-radius: 15px; background: #172a467d; border: 1px solid #e9f3ff38; backdrop-filter: blur(14px); }
-.brand-icon { position: relative; display: grid; place-items: center; width: calc(35 * var(--hud-unit)); height: calc(35 * var(--hud-unit)); flex: none; border-radius: calc(11 * var(--hud-unit)); color: #8cd0ab; background: #223833; box-shadow: inset 0 0 0 1px #79aa922e; }
-.brand-icon svg:first-child { width: calc(21 * var(--hud-unit)); }
-.brand-icon svg:last-child { position: absolute; top: calc(5 * var(--hud-unit)); right: calc(3 * var(--hud-unit)); width: calc(11 * var(--hud-unit)); color: #f0c285; }
+.brand-icon { display: block; width: calc(35 * var(--hud-unit)); height: calc(35 * var(--hud-unit)); flex: none; }
 .brand strong { font: 700 max(14px, calc(22 * var(--hud-unit)))/1.05 var(--serif); letter-spacing: -.04em; }
 .header-actions { display: flex; align-items: center; gap: calc(8 * var(--hud-unit)); }
 .header-actions :is(button, .connection-status) { min-height: max(32px, calc(40 * var(--hud-unit))); padding-inline: calc(12 * var(--hud-unit)); gap: calc(7 * var(--hud-unit)); font-size: max(10.5px, calc(13 * var(--hud-unit))); }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { ChevronDown, CircleAlert, LoaderCircle, Plus, Snowflake, Sparkles, TreePine } from 'lucide-react'
+import { ChevronDown, CircleAlert, LoaderCircle, Plus, Snowflake } from 'lucide-react'
 import { canChangeApi, createStory, initialApi, listStories, loadAudiences, readStory, saveApi, saveAudiences } from './api'
 import { ConnectionDialog, CreateDialog, StoryDialog, orbTransitionMs } from './Dialogs'
 import { prepareSceneImage } from './sceneArtwork'
@@ -267,7 +267,7 @@ export function App() {
       <header className="main-header w-full">
         <div className="header-inner">
           <a className="brand" href={window.location.pathname} aria-label={t.home}>
-            <span className="brand-icon"><TreePine size={21} strokeWidth={1.65} /><Sparkles size={11} aria-hidden="true" /></span>
+            <img className="brand-icon" src={import.meta.env.BASE_URL + 'favicon.svg'} alt="" width={35} height={35} />
             <strong>LuxPine</strong>
           </a>
           <div className="header-actions">
