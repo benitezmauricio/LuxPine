@@ -49,6 +49,16 @@ class StoryEngineTests(TestCase):
             draft = story_engine.suggest_story(self.request)
         self.assertEqual(draft.theme, "Winter holiday mystery")
 
+    def test_narration_removes_repeated_connectors_without_flattening_emphasis(self):
+        request = self.request.model_copy(update={"language": "es"})
+        payload = story_engine.demo_story(request).model_dump()
+        payload["scenes"][0]["narrative_text"] = "Era muy muy tarde y además y además la puerta seguía abierta."
+        payload["scenes"][1]["narrative_text"] = "Entonces entonces sonó una campana."
+        with patch.object(story_engine, "complete_json", return_value=(json.dumps(payload), "llm")):
+            draft = story_engine.suggest_story(request)
+        self.assertEqual(draft.scenes[0].narrative_text, "Era muy muy tarde y además la puerta seguía abierta.")
+        self.assertEqual(draft.scenes[1].narrative_text, "Entonces sonó una campana.")
+
     def test_explicit_title_and_theme_override_provider_and_fallback(self):
         request = self.request.model_copy(update={
             "title_hint": "La brújula verde", "theme_hint": "Winter mystery", "tone": None,

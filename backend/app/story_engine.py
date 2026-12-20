@@ -16,6 +16,10 @@ logger = logging.getLogger(__name__)
 NEBIUS_BASE_URL = "https://api.studio.nebius.com/v1/"
 STORY_MAX_TOKENS = 3600
 DEMO_PREMISE_LENGTH = 800
+REPEATED_CONNECTOR = re.compile(
+    r"\b(y además|y también|además|entonces|y|and also|and then|also|then|and)(?:[ \t]+\1)+\b",
+    re.IGNORECASE,
+)
 ADULT_AUDIENCE = re.compile(
     r"^(?:Título sugerido: .*?\. )?(?:Tono: [^.]+\. )?Público: Para grandes(?:\. |\.$|$)",
     re.IGNORECASE,
@@ -30,9 +34,10 @@ SYSTEM_PROMPT = (
     "narrative_text de hasta 900 caracteres, visual_cue de hasta 180 e image_prompt "
     "de hasta 350. En modo twist, "
     "proponé un giro sorpresivo; en modo complete, cerrá el cuento. "
-    "Reflejá la premisa y el tono solicitado en la narración. "
-    "Narrá la acción directamente. Revisá ortografía y concordancia. Evitá repetir conectores, "
-    "ideas o descripciones entre escenas. Evitá fórmulas como «basado en tu idea» dentro de la narración. "
+    "Reflejá la premisa y el tono solicitado en la narración. Empezá con una acción concreta. "
+    "Hacé avanzar la historia en cada escena mediante un descubrimiento, una decisión o su consecuencia. "
+    "Evitá recapitular la escena anterior y repetir conectores, descripciones o frases de relleno. "
+    "Revisá ortografía y concordancia. Evitá fórmulas como «basado en tu idea» dentro de la narración. "
     "Si recibís title_hint o theme_hint, respetá su texto y desarrollá la historia alrededor de ellos. "
     "La primera escena puede ser irónica, cómica, caótica o melancólica si la idea lo pide. "
     "Cada image_prompt debe estar en inglés y describir la acción, personajes, encuadre y atmósfera "
@@ -40,14 +45,16 @@ SYSTEM_PROMPT = (
     "estética de cuento navideño, paleta y diseño de personajes, sin texto escrito dentro de la imagen."
 )
 CHILDREN_PROMPT = (
-    "Público Infantil: usá un tono tierno y lenguaje apto para niños. "
+    "Público Infantil: usá frases cortas, vocabulario cotidiano y acciones fáciles de seguir. "
+    "Podés usar un estribillo breve u onomatopeyas cuando ayuden al ritmo, con moderación. "
     "Conservá la idea central y adaptá los detalles que requieran un tratamiento infantil."
 )
 ADULT_PROMPT = (
     "Público Para grandes: respetá los elementos centrales de la premisa, incluidos personajes, "
     "situaciones y tono. Conservá la sátira, el humor ácido o la comedia cuando formen parte de la idea. "
     "Podés narrar situaciones cotidianas de adultos, como un personaje pasado de copas o desvelado, "
-    "sin contenido explícito. No conviertas la premisa en un cuento infantil ni sustituyas "
+    "sin contenido explícito. Usá un lenguaje natural y claro, con detalles concretos y sin abusar de "
+    "adjetivos ni explicaciones. No conviertas la premisa en un cuento infantil ni sustituyas "
     "su conflicto o su humor por una moraleja."
 )
 TONE_PROMPTS = {
@@ -84,7 +91,8 @@ class ImagePrompts(BaseModel):
 
 
 def demo_story(request: StorySuggestionRequest) -> StoryDraft:
-    idea = shorten(request.idea, width=DEMO_PREMISE_LENGTH, placeholder="…")
+    idea = shorten(REPEATED_CONNECTOR.sub(r"\1", request.idea), width=DEMO_PREMISE_LENGTH, placeholder="…")
+    premise = idea if idea.endswith((".", "?", "!", "…")) else idea + "."
     theme_es, theme_en = TONE_THEMES.get(request.tone, ("amistad", "friendship"))
     if request.language == "en":
         title = "The Bell That Held a Star" if request.mode == "twist" else "The Last Lantern"
@@ -96,6 +104,9 @@ def demo_story(request: StorySuggestionRequest) -> StoryDraft:
             "The neighbors hung lanterns along the path, and the star found its place in the sky."
             if request.mode == "twist" else "The neighbors finished the song, and its light guided families to the square."
         )
+        if request.audience == "adults" and request.mode == "complete":
+            discovery = "Below the lantern, she recognized the handwriting on the town's missing street sign."
+            ending = "She put the sign back. The neighbors had spent weeks arguing over a replacement, and none had thought to look under the lantern."
         return StoryDraft(
             title=request.title_hint or title,
             ornament_color="#F3B65A",
@@ -104,7 +115,7 @@ def demo_story(request: StorySuggestionRequest) -> StoryDraft:
             character="a girl collecting lanterns",
             scenes=[
                 SceneDraft(
-                    narrative_text=f"On Christmas Eve, a girl went to the square to follow an idea: {idea}.",
+                    narrative_text=f"On Christmas Eve, a girl went to the square to follow an idea: {premise}",
                     visual_cue="Snowy square with a golden lantern",
                     image_prompt=DEMO_IMAGE_PROMPTS[0],
                 ),
@@ -120,6 +131,9 @@ def demo_story(request: StorySuggestionRequest) -> StoryDraft:
         title = "El farol del último pesebre"
         discovery = "Un farol apagado se encendió al escuchar una canción que nadie recordaba."
         ending = "Los vecinos completaron la canción y su luz guio a las familias hasta la plaza."
+        if request.audience == "adults":
+            discovery = "Bajo el farol reconoció la letra del cartel que faltaba en la entrada del pueblo."
+            ending = "Volvió a colgar el cartel. Los vecinos llevaban semanas discutiendo quién pintaría otro y a nadie se le había ocurrido mirar bajo el farol."
     return StoryDraft(
         title=request.title_hint or title,
         ornament_color="#F3B65A",
@@ -128,7 +142,7 @@ def demo_story(request: StorySuggestionRequest) -> StoryDraft:
         character="una niña que recoge faroles",
         scenes=[
             SceneDraft(
-                narrative_text=f"Todo empezó con esta idea: {idea}. En vísperas de Navidad una niña salió a recorrer la plaza.",
+                narrative_text=f"Todo empezó con esta idea: {premise} En vísperas de Navidad una niña salió a recorrer la plaza.",
                 visual_cue="Plaza nevada con un farol dorado",
                 image_prompt=DEMO_IMAGE_PROMPTS[0],
             ),
@@ -177,10 +191,14 @@ def parse_story_draft(content: str, request: StorySuggestionRequest) -> StoryDra
         payload["theme"] = normalize_theme(request.theme_hint or payload.get("theme"), request.language)
         if isinstance(payload.get("scenes"), list):
             for scene in payload["scenes"]:
-                if isinstance(scene, dict) and "image_prompt" in scene:
-                    prompt = scene["image_prompt"]
-                    if not isinstance(prompt, str) or not 1 <= len(prompt.strip()) <= 1000:
-                        scene["image_prompt"] = None
+                if not isinstance(scene, dict):
+                    continue
+                narrative = scene.get("narrative_text")
+                if isinstance(narrative, str):
+                    scene["narrative_text"] = REPEATED_CONNECTOR.sub(r"\1", narrative)
+                prompt = scene.get("image_prompt")
+                if not isinstance(prompt, str) or not 1 <= len(prompt.strip()) <= 1000:
+                    scene["image_prompt"] = None
     return StoryDraft.model_validate(payload)
 
 

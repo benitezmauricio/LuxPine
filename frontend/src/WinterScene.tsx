@@ -112,10 +112,11 @@ export function safeColor(color: string, fallback = '#dca954') {
 }
 
 export function focusSphere(element: HTMLElement | null, color: string): OrbFocus {
-  const rect = element?.querySelector('.ornament-glass')?.getBoundingClientRect()
-  if (rect) {
+  const glass = element?.querySelector<HTMLElement>('.ornament-glass')
+  if (glass) {
+    const rect = glass.getBoundingClientRect()
     const visibleColor = element?.style.getPropertyValue('--ornament') || color
-    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, radius: rect.width / 2, color: safeColor(visibleColor) }
+    return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, radius: glass.offsetWidth / 2, color: safeColor(visibleColor) }
   }
   return { x: window.innerWidth / 2, y: window.innerHeight * 0.48, radius: 14, color: safeColor(color) }
 }

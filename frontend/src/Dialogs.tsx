@@ -7,8 +7,8 @@ import type { Language } from './i18n'
 import { LanguageSwitch } from './LanguageSwitch'
 import { prepareSceneImage, scenePanel, storyArt } from './sceneArtwork'
 import { storyLabel } from './storyLabels'
-import { displayStoryText, tones } from './stories'
-import type { Audience, Story, StoryInput, Tone, Translation } from './stories'
+import { displayStoryText, themesByAudience } from './stories'
+import type { Audience, Story, StoryInput, ThemePreset, Translation } from './stories'
 import { orbStyle, safeColor } from './WinterScene'
 import type { OrbFocus } from './WinterScene'
 
@@ -71,7 +71,7 @@ export function CreateDialog({ onCreate, onClose }: {
   const t = useCopy()
   const [title, setTitle] = useState('')
   const [idea, setIdea] = useState('')
-  const [themeChoice, setThemeChoice] = useState<Tone | 'custom' | null>(null)
+  const [themeChoice, setThemeChoice] = useState<ThemePreset | 'custom' | null>(null)
   const [customTheme, setCustomTheme] = useState('')
   const [audience, setAudience] = useState<Audience>('infantil')
   const [phase, setPhase] = useState<'writing' | 'illustrating' | 'saving' | null>(null)
@@ -90,7 +90,8 @@ export function CreateDialog({ onCreate, onClose }: {
     setError(false)
     try {
       await onCreate({
-        title: title.trim(), idea: idea.trim(), theme, tone: themeChoice && themeChoice !== 'custom' ? themeChoice : undefined,
+        title: title.trim(), idea: idea.trim(), theme,
+        tone: themeChoice && themeChoice !== 'custom' && themeChoice !== 'friendship' && themeChoice !== 'mystery' ? themeChoice : undefined,
         audience,
       },
         illustrations => setPhase(illustrations ? 'illustrating' : 'saving'))
@@ -113,9 +114,18 @@ export function CreateDialog({ onCreate, onClose }: {
         <textarea id="story-idea" value={idea} required maxLength={950} rows={3}
           placeholder={t.ideaPlaceholder} onChange={(event) => setIdea(event.target.value)} disabled={pending} />
         <fieldset className="choice-field" disabled={pending}>
+          <legend>{t.audience}</legend>
+          <div className="form-choices">
+            {audiences.map((option) => <label key={option}><input type="radio" name="audience" checked={option === audience} onChange={() => {
+              setAudience(option)
+              if (themeChoice && themeChoice !== 'custom' && !themesByAudience[option].includes(themeChoice)) setThemeChoice(null)
+            }} /><span>{t[option]}</span></label>)}
+          </div>
+        </fieldset>
+        <fieldset className="choice-field" disabled={pending}>
           <legend>{t.theme}</legend>
           <div className="form-choices">
-            {tones.map((option) => <label key={option}><input type="radio" name="theme" checked={option === themeChoice} onChange={() => setThemeChoice(option)} /><span>{t.themes[option]}</span></label>)}
+            {themesByAudience[audience].map((option) => <label key={option}><input type="radio" name="theme" checked={option === themeChoice} onChange={() => setThemeChoice(option)} /><span>{t.themes[option]}</span></label>)}
           </div>
           <button className="button-muted custom-theme-toggle" type="button" aria-expanded={isCustom}
             aria-controls="custom-story-theme" onClick={() => setThemeChoice(isCustom ? null : 'custom')}>
@@ -130,12 +140,6 @@ export function CreateDialog({ onCreate, onClose }: {
             <small id="custom-theme-hint" className={invalidTheme ? 'form-error' : undefined}>{t.themeHint}</small>
           </>}
         </div>
-        <fieldset className="choice-field" disabled={pending}>
-          <legend>{t.audience}</legend>
-          <div className="form-choices">
-            {audiences.map((option) => <label key={option}><input type="radio" name="audience" checked={option === audience} onChange={() => setAudience(option)} /><span>{t[option]}</span></label>)}
-          </div>
-        </fieldset>
         {error && <p className="form-error" role="alert">{t.writeError}</p>}
         <button className="button-gold" type="submit" disabled={!canSubmit}>
           {pending ? <LoaderCircle size={18} className="spin" /> : <Sparkles size={18} />}
