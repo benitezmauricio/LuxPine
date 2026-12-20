@@ -13,7 +13,7 @@ const songs: Song[] = [
 ]
 
 const desktopGain = 0.22
-const touchGain = 0.5
+const touchGain = 0.625
 
 function note(context: AudioContext, destination: AudioNode, pitch: number, time: number, length: number, strength: number, type: OscillatorType) {
   const oscillator = context.createOscillator()
