@@ -32,7 +32,7 @@ export function App() {
   const [language, setLanguage] = useState(initialLanguage)
   const t = copy[language]
   const [base, setBase] = useState(initialApi)
-  const [retry, setRetry] = useState(0)
+  const [retry, setRetry] = useState({ background: false })
   const [status, setStatus] = useState<Status>('checking')
   const [elapsed, setElapsed] = useState(0)
   const [apiStories, setApiStories] = useState<Summary[]>([])
@@ -44,17 +44,22 @@ export function App() {
   const [reader, setReader] = useState<{ story: Story; audience: Audience } | null>(null)
   const [notice, setNotice] = useState<'readError' | 'invalidLink' | ''>('')
   const readerRequest = useRef<AbortController | null>(null)
+  const catalogRequest = useRef<AbortController | null>(null)
+  const lastResume = useRef(0)
   const writerRequest = useRef<AbortController | null>(null)
   const closeTimer = useRef<number | undefined>(undefined)
   const opener = useRef<HTMLElement | null>(null)
   const requestedStory = useRef(new URLSearchParams(window.location.search).get('story'))
   const storyRequests = useRef(new Map<string, Promise<Story>>())
 
-  const retryConnection = useCallback(() => {
-    setElapsed(0)
-    setStatus('checking')
-    setNotice('')
-    setRetry(value => value + 1)
+  const retryConnection = useCallback((background = false) => {
+    catalogRequest.current?.abort()
+    if (!background) {
+      setElapsed(0)
+      setStatus('checking')
+      setNotice('')
+    }
+    setRetry({ background })
   }, [])
 
   function changeLanguage(value: Language) {
@@ -89,35 +94,42 @@ export function App() {
 
   useEffect(() => {
     const controller = new AbortController()
+    catalogRequest.current = controller
     queueMicrotask(() => {
       if (controller.signal.aborted) return
-      void listStories(base, controller.signal).then(items => {
+      void listStories(base, controller.signal, retry.background).then(items => {
         if (controller.signal.aborted) return
         setApiStories(items)
         setStatus('live')
       }).catch(() => {
         if (!controller.signal.aborted) setStatus('unavailable')
+      }).finally(() => {
+        if (catalogRequest.current === controller) catalogRequest.current = null
       })
     })
     return () => controller.abort()
   }, [base, retry])
 
   useEffect(() => {
-    if (status !== 'unavailable') return
-    let reconnecting = false
     function reconnect() {
-      if (reconnecting) return
-      reconnecting = true
-      retryConnection()
+      const now = Date.now()
+      if (now - lastResume.current < 750) return
+      lastResume.current = now
+      retryConnection(status === 'live')
     }
     function onVisibilityChange() {
       if (document.visibilityState === 'visible' && navigator.onLine) reconnect()
     }
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) reconnect()
+    }
     window.addEventListener('online', reconnect)
     document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('pageshow', onPageShow)
     return () => {
       window.removeEventListener('online', reconnect)
       document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('pageshow', onPageShow)
     }
   }, [retryConnection, status])
 
@@ -178,7 +190,7 @@ export function App() {
       if (!controller.signal.aborted) {
         closeReader()
         setNotice('readError')
-        setRetry((value) => value + 1)
+        retryConnection(true)
       }
     } finally {
       if (readerRequest.current === controller) readerRequest.current = null
@@ -243,7 +255,7 @@ export function App() {
       setReader({ story, audience: audienceOf(story) })
       setOverlay('reader')
     } catch (error) {
-      if (!controller.signal.aborted) setRetry((value) => value + 1)
+      if (!controller.signal.aborted) retryConnection(true)
       throw error
     } finally {
       if (writerRequest.current === controller) writerRequest.current = null
@@ -266,7 +278,11 @@ export function App() {
               <button type="button" className="connection-button" onClick={() => showOverlay('connection')} title={t.changeApi}>
                 {connectionStatus}<ChevronDown size={13} aria-hidden="true" />
               </button>
-            ) : <span className="connection-button connection-status">{connectionStatus}</span>}
+            ) : status === 'unavailable' ? (
+              <button type="button" className="connection-button" onClick={() => retryConnection()} title={t.retry}>
+                {connectionStatus}
+              </button>
+            ) : <span className="connection-button connection-status" role="status">{connectionStatus}</span>}
             <button type="button" id="create-ornament" className="button-gold create-button" disabled={status !== 'live'}
               aria-describedby={status !== 'live' ? 'create-unavailable' : undefined} onClick={() => showOverlay('create')}>
               <Plus size={19} strokeWidth={2} aria-hidden="true" /><span>{t.create}</span>
@@ -303,7 +319,7 @@ export function App() {
             <div className="empty-scene scene-message">
               <p role="alert">{t.loadError}</p>
               <p id="create-unavailable">{t.disabled}</p>
-              <button type="button" className="button-muted" onClick={retryConnection}>{t.retry}</button>
+              <button type="button" className="button-muted" onClick={() => retryConnection()}>{t.retry}</button>
             </div>
           )}
           {status === 'live' && !visible.length && (
