@@ -18,7 +18,7 @@ const previewColors: Record<ThemePreset, string> = {
   magical: ornamentPalette.violet,
   adventure: ornamentPalette.emerald,
   friendship: ornamentPalette.crimson,
-  funny: ornamentPalette.brick,
+  funny: ornamentPalette.leaf,
   nostalgic: previewAmber,
   mystery: ornamentPalette.cobalt,
 }
