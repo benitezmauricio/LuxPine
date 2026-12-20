@@ -29,7 +29,9 @@ SYSTEM_PROMPT = (
     "palette (lista de colores hex), character y scenes (exactamente tres "
     "objetos con narrative_text, visual_cue e image_prompt). Todos los campos son cadenas, "
     "salvo palette y scenes. Usá títulos de hasta 160 caracteres y elegí un theme que describa "
-    "el subgénero en dos o tres palabras, con un máximo de 28 caracteres. Limitá character a 160 "
+    "el subgénero en una a tres palabras, con un máximo de 28 caracteres. Si no hay theme_hint, "
+    "evitá palabras redundantes como navideña, navideño, Navidad, Christmas, holiday o festiva, "
+    "salvo que sean indispensables para el sentido de la premisa. Limitá character a 160 "
     "caracteres y usá entre uno y seis colores hex en palette. Para cada escena, escribí "
     "narrative_text de hasta 900 caracteres, visual_cue de hasta 180 e image_prompt "
     "de hasta 350. En modo twist, "
@@ -38,7 +40,7 @@ SYSTEM_PROMPT = (
     "Hacé avanzar la historia en cada escena mediante un descubrimiento, una decisión o su consecuencia. "
     "Evitá recapitular la escena anterior y repetir conectores, descripciones o frases de relleno. "
     "Revisá ortografía y concordancia. Evitá fórmulas como «basado en tu idea» dentro de la narración. "
-    "Si recibís title_hint o theme_hint, respetá su texto y desarrollá la historia alrededor de ellos. "
+    "Si recibís title_hint o theme_hint, respetá su texto sin agregar palabras y desarrollá la historia alrededor de ellos. "
     "La primera escena puede ser irónica, cómica, caótica o melancólica si la idea lo pide. "
     "Cada image_prompt debe estar en inglés y describir la acción, personajes, encuadre y atmósfera "
     "concretos de esa escena. Las tres ilustraciones deben ser distintas y mantener una misma "
@@ -66,10 +68,10 @@ TONE_PROMPTS = {
 LEGACY_TONES = {"mágico": "magical", "divertido": "funny", "nostálgico": "nostalgic", "aventura": "adventure"}
 LEGACY_TONE = re.compile(r"^(?:Título sugerido: .*?\. )?Tono: ([^.]+)\.", re.IGNORECASE)
 TONE_THEMES = {
-    "magical": ("magia navideña", "Christmas magic"),
-    "funny": ("comedia navideña", "Christmas comedy"),
-    "nostalgic": ("nostalgia navideña", "Christmas nostalgia"),
-    "adventure": ("aventura navideña", "Christmas adventure"),
+    "magical": ("Magia", "Magic"),
+    "funny": ("Comedia", "Comedy"),
+    "nostalgic": ("Nostalgia", "Nostalgia"),
+    "adventure": ("Aventura", "Adventure"),
 }
 DEMO_IMAGE_PROMPTS = (
     "A girl in a red wool coat crosses a snowy village square by a golden lantern, wide winter dusk view.",
@@ -93,7 +95,7 @@ class ImagePrompts(BaseModel):
 def demo_story(request: StorySuggestionRequest) -> StoryDraft:
     idea = shorten(REPEATED_CONNECTOR.sub(r"\1", request.idea), width=DEMO_PREMISE_LENGTH, placeholder="…")
     premise = idea if idea.endswith((".", "?", "!", "…")) else idea + "."
-    theme_es, theme_en = TONE_THEMES.get(request.tone, ("amistad", "friendship"))
+    theme_es, theme_en = TONE_THEMES.get(request.tone, ("Amistad", "Friendship"))
     if request.language == "en":
         title = "The Bell That Held a Star" if request.mode == "twist" else "The Last Lantern"
         discovery = (

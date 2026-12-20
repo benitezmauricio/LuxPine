@@ -19,7 +19,7 @@ from uagents_core.contrib.protocols.chat import (
 from uagents_core.registration import AgentverseConnectRequest, RegistrationRequest
 
 from .app.config import ENV_FILE
-from .app.schemas import StoryAudience, StoryCreate, StoryLanguage, StoryTone
+from .app.schemas import StoryAudience, StoryCreate, StoryLanguage, StorySuggestionRequest, StoryTone
 
 LOCAL_API_URL = "http://127.0.0.1:8000"
 PUBLIC_TREE_URL = "https://luxpine.vercel.app"
@@ -39,12 +39,31 @@ AUDIENCE_TERMS: dict[str, StoryAudience] = {
 }
 TONE_TERMS: dict[str, StoryTone] = {
     "aventura": "adventure", "adventure": "adventure",
-    "graciosa": "funny", "comica": "funny", "humor": "funny", "funny": "funny",
+    "graciosa": "funny", "comica": "funny", "humor": "funny", "funny": "funny", "comedia": "funny", "comedy": "funny",
     "nostalgica": "nostalgic", "melancolica": "nostalgic", "nostalgic": "nostalgic",
     "magica": "magical", "magical": "magical",
 }
 AUDIENCE_HINT = re.compile(r"\b(?:" + "|".join(AUDIENCE_TERMS) + r")\b")
 TONE_HINT = re.compile(r"\b(?:" + "|".join(TONE_TERMS) + r")\b")
+EXPLICIT_THEME = re.compile(
+    r'\b(?:(?:tem[aá]tica|tema|theme|g[eé]nero|genre)(?:\s*[:=–—]\s*|\s+(?:es|is|de)\s+)|tem[aá]tica\s+)'
+    r'(?:"([^"]+)"|“([^”]+)”|«([^»]+)»|([^"“«\r\n.!?,;]+))',
+    re.IGNORECASE,
+)
+AFTER_THEME = re.compile(
+    r"\s+(?:(?:y|and)\s+)?(?:para (?:grandes|adultos|ni[ñn]os)|for (?:adults|kids)|"
+    r"en (?:ingl[eé]s|espa[ñn]ol)|in (?:english|spanish))\b",
+    re.IGNORECASE,
+)
+GENRE_LABELS = (
+    "comedia|comdia|comedy|aventura|aventra|adventure|magia|mágico|magico|magic|magical|"
+    "nostalgia|misterio|mystery|amistad|friendship"
+)
+STORY_GENRE = re.compile(
+    r"\b(?:historia|cuento)\s+de\s+(" + GENRE_LABELS + r")(?=\s*(?:[.!?,;]|$)|\s+(?:sobre|acerca de|para)\b)",
+    re.IGNORECASE,
+)
+BARE_THEME = re.compile(GENRE_LABELS, re.IGNORECASE)
 
 
 def track_shipmas_user(sender: str) -> None:
@@ -103,15 +122,28 @@ def detect_story_preferences(idea: str) -> tuple[StoryAudience, StoryTone | None
     )
 
 
+def explicit_theme(idea: str) -> str | None:
+    if match := EXPLICIT_THEME.search(idea):
+        quoted = next((group for group in match.groups()[:3] if group is not None), None)
+        return quoted or AFTER_THEME.split(match[4], maxsplit=1)[0].strip() or None
+    label = idea.strip().rstrip(".!?…")
+    if BARE_THEME.fullmatch(label):
+        return label
+    if match := STORY_GENRE.search(idea):
+        return match[1]
+    return None
+
+
 def write_chat_story(idea: str) -> str:
     language = detect_language(idea)
     audience, tone = detect_story_preferences(idea)
-    request = {"idea": idea, "mode": "complete", "language": language, "audience": audience}
-    if tone:
-        request["tone"] = tone
-    draft = post_to_api("/suggest", request)
+    request = StorySuggestionRequest(
+        idea=idea, mode="complete", language=language, audience=audience, tone=tone, theme_hint=explicit_theme(idea),
+    )
+    draft = post_to_api("/suggest", request.model_dump(mode="json", exclude_none=True))
     payload = StoryCreate.model_validate({
-        **draft, "source": "ASI_ONE", "prompt_seed": idea, "language": language, "audience": audience,
+        **draft, "theme": request.theme_hint or draft.get("theme"),
+        "source": "ASI_ONE", "prompt_seed": idea, "language": language, "audience": audience,
     })
     story = post_to_api("", payload.model_dump(mode="json", exclude_none=True))
 

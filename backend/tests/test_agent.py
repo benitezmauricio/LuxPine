@@ -43,7 +43,7 @@ class LanguageTests(TestCase):
 
 
 class ChatTests(IsolatedAsyncioTestCase):
-    async def check_chat(self, text, idea, language, title, heading, narratives, *, audience="kids", tone=None):
+    async def check_chat(self, text, idea, language, title, heading, narratives, *, audience="kids", tone=None, theme=None):
         draft = StorySuggestion(
             title=title,
             ornament_color="#A14536",
@@ -65,12 +65,13 @@ class ChatTests(IsolatedAsyncioTestCase):
                 validated = StorySuggestionRequest.model_validate(payload)
                 self.assertEqual((validated.idea, validated.language, validated.mode), (idea, language, "complete"))
                 self.assertEqual((validated.audience, validated.tone), (audience, tone))
+                self.assertEqual(validated.theme_hint, theme)
                 response = draft
             else:
                 validated = StoryCreate.model_validate(payload)
                 self.assertEqual((validated.prompt_seed, validated.source, validated.language), (idea, "ASI_ONE", language))
                 self.assertEqual(validated.audience, audience)
-                self.assertEqual(payload["theme"], "Aventura sentimental con")
+                self.assertEqual(payload["theme"], theme or "Aventura sentimental con")
                 self.assertEqual(payload["audience"], audience)
                 response = StoryDetail.model_validate({
                     **validated.model_dump(),
@@ -131,8 +132,29 @@ class ChatTests(IsolatedAsyncioTestCase):
         await self.check_chat(
             "@luxpine-agent " + idea, idea, "en", "The Lost Map", "Scene",
             ["The neighbor finds a map.", "He crosses a frozen river.", "He finds the lantern."],
-            audience="adults", tone="adventure",
+            audience="adults", tone="adventure", theme="Aventura",
         )
+
+    async def test_explicit_comedy_overrides_suggested_theme_on_save(self):
+        idea = 'Quiero una historia para adultos. Tema: «comdia».'
+        await self.check_chat(
+            idea, idea, "es", "El vecino y el farol", "Escena",
+            ["El vecino vio el farol.", "La mecha se apagó.", "Una vecina encontró un fósforo."],
+            audience="adults", theme="Comedia",
+        )
+
+    def test_explicit_theme_extraction_distinguishes_requests_from_premises(self):
+        for idea, theme in (
+            ("aventura", "aventura"),
+            ("Una historia de comedia sobre el tren", "comedia"),
+            ("Temática: aventura para grandes", "aventura"),
+            ("Temática de aventura espacial", "aventura espacial"),
+            ("Theme: \"Holiday comedy\" in English", "Holiday comedy"),
+            ("Take a fox to a theme park", None),
+            ("Inventá una historia sobre una comedia perdida", None),
+        ):
+            with self.subTest(idea=idea):
+                self.assertEqual(agent.explicit_theme(idea), theme)
 
     async def test_api_error_keeps_existing_reply(self):
         ctx = SimpleNamespace(send=AsyncMock())

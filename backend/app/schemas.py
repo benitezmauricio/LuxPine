@@ -11,6 +11,15 @@ StoryTone = Literal["magical", "funny", "nostalgic", "adventure"]
 StoryAudience = Literal["kids", "adults"]
 ShortLabel = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Color = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+THEME_SPELLINGS = {
+    "comdia": "comedia",
+    "aventra": "aventura",
+    "magico": "mágico",
+    "magica": "mágica",
+    "satira": "sátira",
+    "nostalgico": "nostálgico",
+    "nostalgica": "nostálgica",
+}
 
 
 def strip_theme_end(text: str) -> str:
@@ -22,9 +31,13 @@ def strip_theme_end(text: str) -> str:
 def normalize_theme(value: object, language: object) -> object:
     if value is not None and not isinstance(value, str):
         return value
-    words = strip_theme_end(" ".join((value or "").split())).split()[:3]
+    words = [
+        THEME_SPELLINGS.get(word.casefold(), word)
+        for word in strip_theme_end(" ".join((value or "").split())).split()[:3]
+    ]
     while words:
         candidate = strip_theme_end(" ".join(words))
+        candidate = candidate[:1].upper() + candidate[1:]
         if len(candidate) <= 28:
             if candidate:
                 return candidate
@@ -104,12 +117,12 @@ class StorySuggestionRequest(BaseModel):
     tone: StoryTone | None = None
     audience: StoryAudience | None = None
 
-    @field_validator("theme_hint")
+    @model_validator(mode="before")
     @classmethod
-    def validate_theme_hint(cls, value: str | None) -> str | None:
-        if value is not None and len(value.split()) > 3:
-            raise ValueError("La temática debe tener hasta tres palabras.")
-        return value
+    def short_theme_hint(cls, data: object) -> object:
+        if isinstance(data, dict) and isinstance(hint := data.get("theme_hint"), str) and hint.strip():
+            return {**data, "theme_hint": normalize_theme(hint, data.get("language"))}
+        return data
 
 
 class StorySuggestion(StoryDraft):
