@@ -23,6 +23,10 @@ export const copy = {
   es: {
     language: 'Idioma', home: 'LuxPine, volver al inicio', tree: 'Árbol de Navidad',
     main: 'El pino de los cuentos', description: 'Leé cuentos navideños y colgá tu propia historia en el pino de LuxPine.',
+    introSubtitle: 'Cuentos navideños de 3 escenas. Tocá una esfera para leer o creá la tuya.',
+    introHelp: 'Cómo funciona LuxPine', introDismiss: 'Cerrar ayuda',
+    introIdea: 'Escribí una idea en la web o en ASI:One.',
+    introOrnament: 'Elegí público y temática y colgá una esfera traducible a ES o EN.',
     checking: 'Conectando…', live: 'Conectado a API', unavailable: 'Sin conexión',
     changeApi: 'Cambiar la URL de la API', create: 'Crear nueva esfera', filters: 'Filtrar cuentos por público',
     todas: 'Todas', infantil: 'Infantil', grandes: 'Para grandes',
@@ -55,6 +59,10 @@ export const copy = {
   en: {
     language: 'Language', home: 'LuxPine, go home', tree: 'Christmas tree',
     main: 'The story tree', description: 'Read Christmas stories and hang your own story on the LuxPine tree.',
+    introSubtitle: '3-scene holiday stories. Tap an ornament to read or create your own.',
+    introHelp: 'How LuxPine works', introDismiss: 'Dismiss help',
+    introIdea: 'Enter an idea on the web or in ASI:One.',
+    introOrnament: 'Pick an audience and theme, then hang an ornament readers can translate to ES or EN.',
     checking: 'Connecting…', live: 'API connected', unavailable: 'Offline',
     changeApi: 'Change API URL', create: 'Create a new ornament', filters: 'Filter stories by audience',
     todas: 'All', infantil: 'Kids', grandes: 'For adults',

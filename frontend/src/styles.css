@@ -37,6 +37,36 @@ button { -webkit-tap-highlight-color: transparent; }
 .filter-hud > .filters:first-child { grid-column: 2; }
 .filter-hud .language-switch { justify-self: end; margin-inline-end: clamp(4px, 2vw, 28px); gap: 1px; padding: 2px; }
 .filters.language-switch button { padding-inline: clamp(5px, 1.3vw, 10px); }
+.intro-hud {
+  position: absolute; inset-inline-start: calc(28 * var(--hud-unit)); top: calc(62 * var(--hud-unit));
+  width: min(22rem, 27vw); color: #f3e9d7;
+}
+.intro-line { display: flex; align-items: center; gap: 6px; }
+.intro-line p, .intro-card {
+  margin: 0; border: 1px solid #d9e4f13d; border-radius: 10px; background: #142540ed;
+}
+.intro-line p { flex: 1; padding: 5px 8px; font-size: .77rem; line-height: 1.35; }
+.intro-help, .intro-close {
+  display: grid; place-items: center; flex: none; border-radius: 8px;
+  color: #ffe4ad; pointer-events: auto; touch-action: manipulation;
+}
+.intro-help { width: 34px; height: 34px; border: 1px solid #d9e4f153; background: #142540ed; font-weight: 700; }
+.intro-help:hover, .intro-close:hover { background: #42546c; }
+.intro-card {
+  position: relative; margin-top: 5px; padding: 7px 33px 7px 8px;
+  font-size: .75rem; line-height: 1.35; animation: intro-arrive 180ms ease-out both;
+}
+.intro-card p { margin: 0; }
+.intro-card p + p { margin-top: 2px; }
+.intro-close { position: absolute; right: 4px; top: 4px; width: 26px; height: 26px; }
+@keyframes intro-arrive { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@media (max-width: 768px) {
+  .intro-hud { position: relative; inset: auto; width: min(100% - 18px, 22rem); margin: 5px 9px 0; }
+}
+@media (max-width: 768px) and (max-height: 680px) {
+  .intro-card { position: fixed; left: 9px; right: 9px; bottom: calc(env(safe-area-inset-bottom) + 66px); max-width: 22rem; font-size: .72rem; }
+  .app-shell:has(.scene-pagination) .intro-card { bottom: calc(env(safe-area-inset-bottom) + 92px); }
+}
 
 .brand { display: inline-flex; align-items: center; gap: calc(9 * var(--hud-unit)); color: var(--ink); text-decoration: none; padding: calc(5 * var(--hud-unit)) calc(11 * var(--hud-unit)) calc(5 * var(--hud-unit)) calc(5 * var(--hud-unit)); border-radius: 15px; background: #172a467d; border: 1px solid #e9f3ff38; backdrop-filter: blur(14px); }
 .brand-icon { display: block; width: calc(35 * var(--hud-unit)); height: calc(35 * var(--hud-unit)); flex: none; }

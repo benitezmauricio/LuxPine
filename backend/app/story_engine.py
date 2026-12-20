@@ -14,7 +14,7 @@ from .schemas import (
 
 logger = logging.getLogger(__name__)
 NEBIUS_BASE_URL = "https://api.studio.nebius.com/v1/"
-STORY_MAX_TOKENS = 3600
+STORY_MAX_TOKENS = 4600
 DEMO_PREMISE_LENGTH = 800
 REPEATED_CONNECTOR = re.compile(
     r"\b(y además|y también|además|entonces|y|and also|and then|also|then|and)(?:[ \t]+\1)+\b",
@@ -33,12 +33,19 @@ SYSTEM_PROMPT = (
     "evitá palabras redundantes como navideña, navideño, Navidad, Christmas, holiday o festiva, "
     "salvo que sean indispensables para el sentido de la premisa. Limitá character a 160 "
     "caracteres y usá entre uno y seis colores hex en palette. Para cada escena, escribí "
-    "narrative_text de hasta 900 caracteres, visual_cue de hasta 180 e image_prompt "
+    "narrative_text de aproximadamente 50 a 75 palabras en tres a cinco oraciones, con buen ritmo "
+    "e imágenes concretas, sin superar 1200 caracteres. Usá visual_cue de hasta 180 e image_prompt "
     "de hasta 350. En modo twist, "
     "proponé un giro sorpresivo; en modo complete, cerrá el cuento. "
-    "Reflejá la premisa y el tono solicitado en la narración. Empezá con una acción concreta. "
+    "Sostené en las tres escenas el núcleo emocional, cultural o temático de la premisa y la temática "
+    "elegida. Si trata de la adoración al Niño Dios en un pesebre, hacé de esa celebración el centro "
+    "de cada escena. Si pide sátira, comedia o aventura, mantené ese registro hasta el cierre. "
+    "Distinguí las figuras inanimadas del pesebre de las personas y animales reales. "
+    "Solo dales vida si el usuario pide fantasía explícita. Empezá con una acción concreta. "
     "Hacé avanzar la historia en cada escena mediante un descubrimiento, una decisión o su consecuencia. "
     "Evitá recapitular la escena anterior y repetir conectores, descripciones o frases de relleno. "
+    "Evitá la fórmula de perder y buscar un objeto para terminar con aplausos, los nombres recurrentes "
+    "como Lila salvo que se pidan y las moralejas genéricas como cerrar siempre con la amistad. "
     "Revisá ortografía y concordancia. Evitá fórmulas como «basado en tu idea» dentro de la narración. "
     "Si recibís title_hint o theme_hint, respetá su texto sin agregar palabras y desarrollá la historia alrededor de ellos. "
     "La primera escena puede ser irónica, cómica, caótica o melancólica si la idea lo pide. "
@@ -78,6 +85,34 @@ DEMO_IMAGE_PROMPTS = (
     "A close view of an illuminated bell tower at night as a tiny golden spark awakens above the bell.",
     "Neighbors gather beneath a starry sky with warm lanterns, a joyful wide view of the snowy village.",
 )
+NATIVITY_SCENES = {
+    "es": (
+        "Las familias cruzaron la plaza junto a la iglesia llevando sus pesebres entre las manos. Los acomodaron "
+        "sobre mesas bajas, unas junto a otras, para que los más chicos pudieran ver las figuras de cerca. "
+        "Desde el campanario llegó el toque de la primera campana y todos se reunieron ante la imagen del Niño Dios.",
+        "Una vecina sostuvo el farol mientras un niño colocaba su figura del Niño Dios entre María y José. "
+        "El muchacho conocía las palabras del villancico pero nunca se había animado a cantarlas delante de los vecinos. "
+        "Empezó en voz baja, mirando el pesebre, y su abuelo tomó la siguiente estrofa desde el otro lado de la mesa.",
+        "Al terminar el canto, cada familia se acercó a su pesebre para dar gracias. El niño se quedó un momento "
+        "ante la imagen y se acordó de quienes no habían podido salir de casa esa noche. Le pidió a su abuelo "
+        "que dejaran un farol encendido junto a la iglesia para que también ellos pudieran verlo desde sus ventanas.",
+    ),
+    "en": (
+        "Families crossed the square beside the church carrying their nativity scenes in their hands. They set "
+        "them side by side on low tables so the smallest children could see the figures. When the first bell "
+        "rang from the tower, everyone gathered in front of the image of the infant Jesus.",
+        "One neighbor held the lantern while a boy placed his figure of Jesus between Mary and Joseph. He knew "
+        "the words of the carol but had never dared to sing them in front of his neighbors. He began quietly, "
+        "looking at the manger, and his grandfather picked up the next verse across the table.",
+        "After the carol, each family went to its nativity scene to give thanks. The boy lingered by the image "
+        "and thought of the people who had been unable to leave their homes that evening. He asked his grandfather "
+        "to leave a lantern by the church so they could see it from their windows.",
+    ),
+}
+NATIVITY_VISUALS = {
+    "es": ("Pesebres sobre mesas frente a la iglesia", "Un niño acomoda una figura junto a un farol", "Un farol encendido visto desde una ventana"),
+    "en": ("Nativity scenes on tables beside a church", "A boy places a figurine by a lantern", "A lantern by the church seen from a window"),
+}
 
 
 class StoryProviderUnavailable(RuntimeError):
@@ -96,6 +131,25 @@ def demo_story(request: StorySuggestionRequest) -> StoryDraft:
     idea = shorten(REPEATED_CONNECTOR.sub(r"\1", request.idea), width=DEMO_PREMISE_LENGTH, placeholder="…")
     premise = idea if idea.endswith((".", "?", "!", "…")) else idea + "."
     theme_es, theme_en = TONE_THEMES.get(request.tone, ("Amistad", "Friendship"))
+    premise_text = request.idea.casefold()
+    if (
+        request.theme_hint and request.theme_hint.casefold() in {"religioso", "religiosa", "religious"}
+        and any(word in premise_text for word in ("pesebre", "nativity", "manger"))
+        and any(word in premise_text for word in ("niño dios", "jesús", "jesus", "adorar"))
+    ):
+        return StoryDraft(
+            title=request.title_hint or ("At the Manger" if request.language == "en" else "Junto al pesebre"),
+            ornament_color="#F3B65A",
+            theme=request.theme_hint,
+            palette=["#192841", "#F3B65A", "#F5F0E3"],
+            character="families from the neighborhood" if request.language == "en" else "familias del barrio",
+            scenes=[
+                SceneDraft(narrative_text=text, visual_cue=cue, image_prompt=english_cue + ", warm storybook illustration")
+                for text, cue, english_cue in zip(
+                    NATIVITY_SCENES[request.language], NATIVITY_VISUALS[request.language], NATIVITY_VISUALS["en"], strict=True,
+                )
+            ],
+        )
     if request.language == "en":
         title = "The Bell That Held a Star" if request.mode == "twist" else "The Last Lantern"
         discovery = (

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronDown, CircleAlert, LoaderCircle, Plus, Snowflake } from 'lucide-react'
-import { canChangeApi, createStory, initialApi, listStories, readStory, saveApi } from './api'
+import { ChevronDown, CircleAlert, LoaderCircle, Plus, Snowflake, X } from 'lucide-react'
+import { canChangeApi, createStory, initialApi, listStories, persist, readStory, saveApi, stored } from './api'
 import { ConnectionDialog, CreateDialog, StoryDialog, readerCloseDelay } from './Dialogs'
 import { prepareSceneImage } from './sceneArtwork'
 import { LanguageSwitch } from './LanguageSwitch'
@@ -15,6 +15,7 @@ type Status = 'checking' | 'live' | 'unavailable'
 type Overlay = 'connection' | 'create' | 'reader'
 
 const filters: AudienceFilter[] = ['todas', 'infantil', 'grandes']
+const introStorageKey = 'luxpine_intro_dismissed_v1'
 
 function audienceOf(story: Summary): Audience {
   // Keep the same default for legacy stories on every device.
@@ -30,6 +31,8 @@ function setStoryLink(id: string | null) {
 
 export function App() {
   const [language, setLanguage] = useState(initialLanguage)
+  const [introVisible, setIntroVisible] = useState(() => !stored(introStorageKey, false))
+  const introHelp = useRef<HTMLButtonElement>(null)
   const t = copy[language]
   const [base, setBase] = useState(initialApi)
   const [retry, setRetry] = useState({ background: false })
@@ -65,6 +68,11 @@ export function App() {
   function changeLanguage(value: Language) {
     setLanguage(value)
     saveLanguage(value)
+  }
+
+  function setIntro(open: boolean) {
+    setIntroVisible(open)
+    persist(introStorageKey, !open)
   }
 
   const rememberTranslation = useCallback((id: string, target: Language, translation: Translation) => {
@@ -299,6 +307,22 @@ export function App() {
             ))}
           </div>
           <LanguageSwitch onChange={changeLanguage} />
+        </div>
+        <div className="intro-hud">
+          <div className="intro-line">
+            <p>{t.introSubtitle}</p>
+            <button ref={introHelp} type="button" className="intro-help" aria-label={t.introHelp}
+              aria-controls="luxpine-intro" aria-expanded={introVisible}
+              onClick={() => setIntro(!introVisible)}>?</button>
+          </div>
+          <aside id="luxpine-intro" className="intro-card" aria-label={t.introHelp} hidden={!introVisible}>
+            <p>{t.introIdea}</p>
+            <p>{t.introOrnament}</p>
+            <button type="button" className="intro-close" aria-label={t.introDismiss} onClick={() => {
+              setIntro(false)
+              introHelp.current?.focus()
+            }}><X size={14} aria-hidden="true" /></button>
+          </aside>
         </div>
       </header>
 

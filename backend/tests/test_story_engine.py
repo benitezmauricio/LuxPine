@@ -49,6 +49,33 @@ class StoryEngineTests(TestCase):
             draft = story_engine.suggest_story(self.request)
         self.assertEqual(draft.theme, "Winter holiday mystery")
 
+    def test_story_prompt_keeps_the_concept_central_and_budgets_full_scenes(self):
+        for language, hint in (("es", "Religioso"), ("en", "Religious")):
+            with self.subTest(language=language):
+                request = StorySuggestionRequest(
+                    idea="En la plaza del barrio que está junto a la iglesia se reunían pesebres para adorar al niño Dios.",
+                    title_hint="La noche mágica del pesebre en la plaza",
+                    theme_hint=hint, language=language, mode="complete",
+                )
+                draft = story_engine.demo_story(request)
+                self.assertEqual(draft.theme, hint)
+                for scene in draft.scenes:
+                    self.assertTrue(50 <= len(scene.narrative_text.split()) <= 75)
+                with patch.object(story_engine, "complete_json", return_value=(draft.model_dump_json(), "llm")) as provider:
+                    reply = story_engine.suggest_story(request)
+                prompt, user_json = provider.call_args.args
+                self.assertIn("50 a 75 palabras en tres a cinco oraciones", prompt)
+                self.assertIn("núcleo emocional, cultural o temático", prompt)
+                self.assertIn("figuras inanimadas del pesebre", prompt)
+                self.assertIn("moralejas genéricas", prompt)
+                self.assertIn("inglés" if language == "en" else "español", prompt)
+                self.assertNotRegex(prompt, r"\b(?:weather|mood)\b")
+                self.assertEqual(json.loads(user_json)["theme_hint"], hint)
+                self.assertEqual(provider.call_args.kwargs["max_tokens"], 4600)
+                self.assertEqual(reply.title, request.title_hint)
+                self.assertEqual(reply.scenes, draft.scenes)
+                self.assertEqual(reply.generation_mode, "llm")
+
     def test_narration_removes_repeated_connectors_without_flattening_emphasis(self):
         request = self.request.model_copy(update={"language": "es"})
         payload = story_engine.demo_story(request).model_dump()
