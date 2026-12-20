@@ -78,6 +78,7 @@ STORY_GENRE = re.compile(
     re.IGNORECASE,
 )
 BARE_THEME = re.compile(GENRE_LABELS, re.IGNORECASE)
+TITLE_HINT = re.compile(r"^[ \t]*(?:t[ií]tulo|title)[ \t]*:[ \t]*(\S[^\r\n]*)", re.IGNORECASE | re.MULTILINE)
 AUDIENCE_REPLIES: dict[str, StoryAudience | None] = {
     **AUDIENCE_TERMS, "1": "kids", "2": "adults", "3": None,
     "me da igual": None, "cualquiera": None, "omitir": None, "skip": None, "any": None,
@@ -104,6 +105,69 @@ EXPIRED_HELP = {
 CANCELLED = {
     "es": "Cancelé la idea pendiente. Mandame otra cuando quieras.",
     "en": "I cancelled the pending idea. Send a new one whenever you like.",
+}
+CAPABILITY_QUESTIONS = {
+    "es": {
+        "que puedes hacer", "que podes hacer", "para que sirves", "para que servis",
+        "quien eres", "quien sos", "como funciona", "ayuda", "hola",
+    },
+    "en": {
+        "tell me what you were created to do", "what were you created to do", "what can you do",
+        "who are you", "what do you do", "how does this work", "help", "hi", "hello",
+    },
+}
+PROMPT_QUESTIONS = {
+    "es": {
+        "solo escribo la idea y ya", "como solo escribo la idea y ya", "como solo escribo la idea",
+        "solo escribo la idea", "solo pongo la idea", "hace falta poner titulo", "necesito poner titulo",
+        "tengo que poner publico", "es obligatorio el publico", "tengo que poner tematica",
+        "como te lo escribo", "que tengo que poner",
+    },
+    "en": {
+        "just write the idea", "do i just write the idea", "is that all", "do i need a title",
+        "do i need a title or audience", "is audience required", "do i need to specify audience",
+        "do i need a theme", "how should i write it", "what do i need to include",
+    },
+}
+CAPABILITY_HELP = {
+    "es": (
+        f"Soy LuxPine. Convierto tu idea en un cuento navideño de 3 escenas, en español o inglés, "
+        f"y lo cuelgo como esfera en {PUBLIC_TREE_URL}.\n\n"
+        "«Creá un cuento infantil sobre un oso que descubre las luces del pueblo.»\n"
+        "«Creá una comedia para grandes sobre dos vecinos que compiten por las luces del balcón.»\n\n"
+        "Cuando quieras, escribime tu idea."
+    ),
+    "en": (
+        f"I'm LuxPine. I turn your idea into a 3-scene Christmas story in English or Spanish "
+        f"and hang it as an ornament at {PUBLIC_TREE_URL}.\n\n"
+        "“Write a kids’ story about a bear discovering the village lights.”\n"
+        "“Write a comedy for adults about two neighbors competing over their balcony lights.”\n\n"
+        "Send me your idea whenever you're ready."
+    ),
+}
+PROMPT_HELP = {
+    "es": (
+        "¡Sí, exacto! Con escribir la idea alcanza. Si querés, también podés agregar:\n\n"
+        "- **Título.** Poné `Título:` en una línea aparte con el nombre. Si lo omitís, lo genero.\n"
+        "- **Público.** Podés indicar Infantil o Para grandes. Si no lo indicás, te pregunto con "
+        "1 (Infantil), 2 (Para grandes) o 3 (Omitir).\n"
+        "- **Temática.** Podés indicar una temática de 1 a 3 palabras (hasta 28 caracteres), "
+        "como comedia, aventura o amistad. La respeto si la indicás. Si la omitís, la elijo yo.\n\n"
+        "«Creá un cuento sobre un coro que pierde su partitura antes de Nochebuena.»"
+    ),
+    "en": (
+        "Yes, exactly! Just sharing your idea is enough. You can also add any of these:\n\n"
+        "- **Title.** Put `Title:` and the name on a separate line. If you leave it out, I'll create one.\n"
+        "- **Audience.** You can say Kids or Adults. If you leave it out, I'll ask you to choose "
+        "1 (Kids), 2 (Adults), or 3 (Skip).\n"
+        "- **Theme.** You can name a theme in 1 to 3 words (up to 28 characters), such as comedy, adventure, "
+        "or friendship. I'll keep your theme if you give me one. Otherwise, I'll choose one.\n\n"
+        "“Write a story about a choir that loses its sheet music before Christmas Eve.”"
+    ),
+}
+GUIDANCE_PENDING = {
+    "es": "Tu idea anterior sigue pendiente. ",
+    "en": "Your previous idea is still waiting. ",
 }
 
 
@@ -194,12 +258,15 @@ def explicit_theme(idea: str) -> str | None:
 def write_chat_story(idea: str, audience: StoryAudience | None) -> str:
     language = detect_language(idea)
     _, tone = detect_story_preferences(idea)
+    title = TITLE_HINT.search(idea)
+    title_hint = title[1].strip() if title else None
     request = StorySuggestionRequest(
         idea=idea, mode="complete", language=language, audience=audience, tone=tone, theme_hint=explicit_theme(idea),
+        title_hint=title_hint if title_hint and len(title_hint) <= 160 else None,
     )
     draft = post_to_api("/suggest", request.model_dump(mode="json", exclude_none=True))
     payload = StoryCreate.model_validate({
-        **draft, "theme": request.theme_hint or draft.get("theme"),
+        **draft, "title": request.title_hint or draft.get("title"), "theme": request.theme_hint or draft.get("theme"),
         "source": "ASI_ONE", "prompt_seed": idea, "language": language, "audience": audience,
     })
     story = post_to_api("", payload.model_dump(mode="json", exclude_none=True))
@@ -218,6 +285,23 @@ def write_chat_story(idea: str, audience: StoryAudience | None) -> str:
 
 def localized_notice(messages: dict[str, str], language: StoryLanguage | None) -> str:
     return messages[language] if language else "\n\n".join(messages.values())
+
+
+def guidance_reply(idea: str, pending: PendingStory | None) -> str | None:
+    # Match the whole request so dialogue quoted inside a story idea stays part of the idea.
+    phrase = " ".join(re.findall(r"[^\W_]+", normalized_words(idea)))
+    phrase = re.sub(r"^(?:hola|hi|hello|please|por favor) | (?:please|por favor)$", "", phrase)
+    for language in ("es", "en"):
+        if phrase in CAPABILITY_QUESTIONS[language]:
+            reply = CAPABILITY_HELP[language]
+        elif phrase in PROMPT_QUESTIONS[language]:
+            reply = PROMPT_HELP[language]
+        else:
+            continue
+        if pending:
+            reply += "\n\n" + GUIDANCE_PENDING[language] + PENDING_HELP[language]
+        return reply
+    return None
 
 
 def audience_prompt(pending: PendingStory) -> list[AgentContent]:
@@ -294,6 +378,8 @@ async def chat_reply(sender: str, msg: ChatMessage) -> list[AgentContent]:
         if pending:
             return [TextContent(reply + "\n\n" + PENDING_HELP[pending.language])]
         return [TextContent(reply), EndSessionContent()]
+    elif help_reply := guidance_reply(idea, pending):
+        return [TextContent(help_reply)]
     else:
         audience, _ = detect_story_preferences(idea)
         if audience is None:

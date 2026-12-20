@@ -69,9 +69,9 @@ class ChatTests(IsolatedAsyncioTestCase):
         return reply
 
     async def check_chat(self, text, idea, language, title, heading, narratives, *,
-                         audience="kids", tone=None, theme=None, choice=None, skip=False):
+                         audience="kids", tone=None, theme=None, choice=None, skip=False, title_hint=None):
         draft = StorySuggestion(
-            title=title,
+            title="Título alternativo" if title_hint else title,
             ornament_color="#A14536",
             theme="Aventura sentimental con matices de sátira",
             palette=["#A14536"],
@@ -94,11 +94,13 @@ class ChatTests(IsolatedAsyncioTestCase):
                 if skip:
                     self.assertNotIn("audience", payload)
                 self.assertEqual(validated.theme_hint, theme)
+                self.assertEqual(validated.title_hint, title_hint)
                 response = draft
             else:
                 validated = StoryCreate.model_validate(payload)
                 self.assertEqual((validated.prompt_seed, validated.source, validated.language), (idea, "ASI_ONE", language))
                 self.assertEqual(validated.audience, audience)
+                self.assertEqual(validated.title, title)
                 self.assertEqual(payload["theme"], theme or "Aventura sentimental con")
                 self.assertEqual(payload["audience"], audience)
                 response = StoryDetail.model_validate({
@@ -199,6 +201,83 @@ class ChatTests(IsolatedAsyncioTestCase):
                     self.assertIn("Example:", reply.text())
             self.assertEqual(agent.pending_stories, {})
             api.assert_not_called()
+
+    async def test_capability_questions_and_greetings_do_not_create_stories(self):
+        for language, examples, marker, invitations in (
+            ("en", ("Tell me what you were created to do", "HI!!", "Hello, who are you?", "Help?"),
+             "3-scene Christmas story", ("bear", "neighbors", "Send me your idea")),
+            ("es", ("¿qué podés hacer?", "hola", "¿Para qué sirves?", "¿Cómo—funciona?", "ayuda"),
+             "cuento navideño de 3 escenas", ("oso", "vecinos", "escribime tu idea")),
+        ):
+            with patch.object(agent, "post_to_api") as api, patch.object(agent, "write_chat_story") as generate:
+                for example in examples:
+                    with self.subTest(language=language, example=example):
+                        reply = await self.turn("@luxpine-agent " + example)
+                        self.assertIn(marker, reply.text())
+                        self.assertIn("https://luxpine.vercel.app", reply.text())
+                        for invitation in invitations:
+                            self.assertIn(invitation, reply.text())
+                api.assert_not_called()
+                generate.assert_not_called()
+        self.assertFalse(agent.pending_stories)
+
+    async def test_prompt_guidance_matches_current_optional_audience_flow(self):
+        for example, expected in (
+            ("como solo escribo la idea y ya?", (
+                "¡Sí, exacto! Con escribir la idea alcanza.", "**Título.**", "**Público.**",
+                "1 (Infantil), 2 (Para grandes) o 3 (Omitir)", "**Temática.**", "1 a 3 palabras",
+            )),
+            ("do i need a title or audience?", (
+                "Yes, exactly! Just sharing your idea is enough.", "**Title.**", "**Audience.**",
+                "1 (Kids), 2 (Adults), or 3 (Skip)", "**Theme.**", "1 to 3 words",
+            )),
+        ):
+            with self.subTest(example=example), patch.object(agent, "post_to_api") as api:
+                reply = await self.turn(example)
+                for fragment in expected:
+                    self.assertIn(fragment, reply.text())
+                api.assert_not_called()
+        self.assertFalse(agent.pending_stories)
+
+    async def test_story_requests_with_help_phrases_stay_in_generation_flow(self):
+        idea = "Create a story about a robot wondering what it was created to do"
+        with patch.object(agent, "write_chat_story", return_value="story") as generate:
+            reply = await self.turn(idea)
+            self.assertIn("Who is the story for?", reply.text())
+            self.assertEqual(agent.pending_stories["test-sender"].idea, idea)
+            generate.assert_not_called()
+            await self.turn("1")
+            spanish = "Creá un cuento para grandes sobre alguien que pregunta «¿qué podés hacer?»."
+            await self.turn(spanish)
+            self.assertEqual([call.args for call in generate.call_args_list], [(idea, "kids"), (spanish, "adults")])
+
+    async def test_guidance_keeps_the_pending_idea_and_its_card_available(self):
+        idea = "Escribí un cuento sobre un oso en la plaza."
+        with patch.object(agent, "write_chat_story", return_value="story") as generate:
+            await self.turn(idea)
+            pending = agent.pending_stories["test-sender"]
+            for question, reminder in (
+                ("¿Qué podés hacer?", "Tu idea anterior sigue pendiente. Elegí 1, 2 o 3"),
+                ("Do I need a theme?", "Your previous idea is still waiting. Choose 1, 2 or 3"),
+            ):
+                reply = await self.turn(question)
+                self.assertIn(reminder, reply.text())
+                self.assertNotIsInstance(reply.content[-1], agent.EndSessionContent)
+                self.assertIs(agent.pending_stories["test-sender"], pending)
+            generate.assert_not_called()
+            await self.turn(content=[create_card_response_content(
+                card_id=pending.card_id, selection={"audience_choice": "2"},
+            )])
+            generate.assert_called_once_with(idea, "adults")
+            self.assertFalse(agent.pending_stories)
+
+    async def test_title_on_its_own_line_is_used_for_generation_and_save(self):
+        idea = "Creá una historia para chicos sobre un coro.\nTítulo: El coro de la plaza"
+        await self.check_chat(
+            idea, idea, "es", "El coro de la plaza", "Escena",
+            ["El coro llegó.", "El público aplaudió.", "Volvieron a cantar."],
+            title_hint="El coro de la plaza",
+        )
 
     async def test_unspecified_audience_has_localized_text_and_real_buttons(self):
         with patch.object(agent, "post_to_api") as api:
