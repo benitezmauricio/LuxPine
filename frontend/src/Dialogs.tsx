@@ -196,6 +196,13 @@ export function CreateDialog({ onCreate, onClose }: {
 type TranslationHandler = (id: string, language: Language, translation: Translation) => void
 
 export const orbTransitionMs = 780
+const mobileOrbTransitionMs = 180
+
+export function readerCloseDelay() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0
+  return window.matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse)').matches
+    ? mobileOrbTransitionMs : orbTransitionMs
+}
 
 export function StoryDialog({ reader, base, focus, closing, onClose, onLanguageChange, onTranslated }: {
   reader: { story: Story; audience: Audience } | null; base: string; focus: OrbFocus; closing: boolean; onClose: () => void
@@ -220,8 +227,8 @@ export function StoryDialog({ reader, base, focus, closing, onClose, onLanguageC
 
   return (
     <dialog ref={dialog} aria-label={reader ? undefined : t.opening} aria-labelledby={reader ? 'story-reader-title' : undefined}
-      className={'story-portal' + (entered && !closing ? ' is-open' : '')}
-      style={{ ...orbStyle(focus), '--orb-duration': orbTransitionMs + 'ms' } as CSSProperties}
+      className={'story-portal' + (closing ? ' is-closing' : entered ? ' is-open' : '')}
+      style={{ ...orbStyle(focus), '--orb-duration': orbTransitionMs + 'ms', '--mobile-orb-duration': mobileOrbTransitionMs + 'ms' } as CSSProperties}
       onCancel={(event) => { event.preventDefault(); onClose() }}>
       <div className="portal-interior">
         {reader
