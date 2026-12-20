@@ -8,6 +8,7 @@
 ## Git, Ramas y Conventional Commits
 - Nunca crear ni nombrar ramas con el prefijo `codex/` (prohibido `codex/...`).
 - Usar convenciones estándar de desarrollador según el tipo de tarea: `feat/<descripcion>`, `fix/<descripcion>`, `refactor/<descripcion>`, `chore/<descripcion>` o `docs/<descripcion>` (por ejemplo: `feat/backend-setup`, `feat/fetch-agent`, `fix/cors-origins`).
+- Escribir la descripción de cada rama nueva en inglés, en minúsculas y con guiones entre palabras. Por ejemplo, `feat/user-experience` o `fix/story-creation`.
 - Todos los mensajes de commit deben seguir **Conventional Commits**:
   - `feat: <descripción corta>` — nuevas funcionalidades o endpoints (ej. `feat: add story suggestion endpoint with nebius`).
   - `fix: <descripción corta>` — corrección de errores o bugs (ej. `fix: handle empty nebius response fallback`).

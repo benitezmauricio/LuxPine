@@ -175,7 +175,7 @@ button.connection-button:hover { background: #263b37; border-color: #9fc8b65c; }
   transform: scale(1.08); box-shadow: inset 0 1px 2px #ffe0a28c, inset -1px -2px 3px #17121d54, 1px 3px 5px #140f0bc2, 0 0 8px #efc27a72;
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .ornament-button:hover .ornament-glass { transform: rotate(-45deg); }
+  .ornament-button:hover .ornament-glass { transform: rotate(-12deg); }
 }
 .ornament-title {
   width: 100%; padding: 1px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 7px;
@@ -242,6 +242,45 @@ button.connection-button:hover { background: #263b37; border-color: #9fc8b65c; }
 .dialog-emblem { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; color: var(--gold); background: #3b392d; margin-bottom: 12px; }
 .dialog h2 { color: var(--ink); font: 500 clamp(1.65rem, 5vw, 2.45rem)/1.05 var(--serif); letter-spacing: -.05em; margin: 0; }
 .dialog-intro { color: var(--muted); margin: 10px 0 19px; font-size: .87rem; line-height: 1.5; }
+.create-dialog {
+  --create-padding: clamp(16px, 5vw, 24px);
+  background: #172828; border-color: #d0a66670;
+}
+.create-dialog .dialog-panel { padding: var(--create-padding); }
+.create-hero {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  margin: calc(-1 * var(--create-padding)) calc(-1 * var(--create-padding)) 16px;
+  padding: 24px 46px 20px var(--create-padding); border-bottom: 1px solid #d4a76c55;
+  background: radial-gradient(ellipse at 85% 48%, #c7874145, transparent 52%),
+    linear-gradient(120deg, #174239, #172d43 64%, #4d302b);
+}
+.create-hero h2 { color: #fff2d7; font-size: clamp(1.55rem, 5vw, 2.25rem); }
+.create-hero .dialog-intro { margin: 7px 0 0; color: #f0e4cf; }
+.create-hero-ornament {
+  width: clamp(53px, 19vw, 94px); aspect-ratio: 1; position: relative; margin-top: 12px;
+  filter: drop-shadow(0 4px 8px #10101caa);
+}
+.create-hero-ornament::before, .create-hero-ornament::after {
+  content: ""; position: absolute; left: 50%; translate: -50% 0;
+}
+.create-hero-ornament::before {
+  top: -16%; width: 13%; height: 16%; border: 1px solid #edd5a3; border-radius: 50%;
+}
+.create-hero-ornament::after {
+  top: -7%; width: 24%; height: 12%; border: 1px solid #eccb85;
+  background: linear-gradient(90deg, #8c5928, #ffe3a5, #ad7234); border-radius: 3px;
+}
+.create-hero-glass {
+  position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 50%;
+  border: 1px solid #efc27a; background: #304463;
+  box-shadow: 0 0 18px #edad5482;
+}
+.create-hero-glass img { width: 100%; height: 100%; object-fit: cover; object-position: 51% center; }
+.create-hero-glass::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: radial-gradient(ellipse at 25% 20%, #fff5d8aa, transparent 36%);
+  box-shadow: inset 0 0 13px #152230da, inset 0 -4px 7px #16283e99;
+}
 .dialog-form { display: grid; gap: 8px; }
 .dialog-form > label, .choice-field legend { color: #f5ead9; font-size: .83rem; font-weight: 650; }
 .dialog-form > label span { font-weight: 400; color: var(--muted); }
@@ -303,6 +342,19 @@ button.connection-button:hover { background: #263b37; border-color: #9fc8b65c; }
 .reader-translation button { min-height: 28px; font-size: inherit; color: #fff6e9; text-decoration: underline; text-underline-offset: .16em; }
 .reader-translation p { margin: 2px 0; color: #ffe2aa; }
 .dialog-progress { margin: 0; text-align: center; color: var(--muted); }
+.create-progress {
+  display: grid; gap: 7px; border: 1px solid #e9c17a52; border-radius: 9px; padding: 8px 10px;
+  background: #102220; font-size: .8rem;
+}
+.create-progress .dialog-progress { color: #fff0d5; text-align: left; }
+.create-progress-track { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.create-progress-track span { height: 5px; border-radius: 12px; background: #3b4c49; }
+.create-progress-track:not([data-phase="writing"]) span:first-child { background: #f2c978; }
+.create-progress-track[data-phase="writing"] span:first-child, .create-progress-track:not([data-phase="writing"]) span:last-child {
+  background: linear-gradient(90deg, #88633a, #ffd58c, #88633a) 0 0 / 200% 100%;
+  animation: creation-progress-shimmer 1.2s linear infinite;
+}
+@keyframes creation-progress-shimmer { to { background-position: -200% 0; } }
 .scene-dots { display: flex; align-items: center; gap: 2px; }
 .scene-dots button { display: grid; place-items: center; width: 20px; height: 25px; border-radius: 5px; }
 .scene-dots button::after { content: ""; display: block; height: 5px; width: 5px; border-radius: 50%; background: #bbcddd; }
