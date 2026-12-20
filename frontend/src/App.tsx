@@ -7,7 +7,7 @@ import { asiOneUrl } from './asiOne'
 import { prepareSceneImage } from './sceneArtwork'
 import { LanguageSwitch } from './LanguageSwitch'
 import { MusicToggle } from './MusicToggle'
-import { copy, initialLanguage, LanguageContext, saveLanguage } from './i18n'
+import { copy, LanguageContext, saveLanguage } from './i18n'
 import type { Language } from './i18n'
 import type { Audience, AudienceFilter, Story, StoryInput, Summary, Translation } from './stories'
 import { audienceOf } from './stories'
@@ -28,8 +28,8 @@ function setStoryLink(id: string | null) {
   window.history.replaceState(window.history.state, '', url)
 }
 
-export function App() {
-  const [language, setLanguage] = useState(initialLanguage)
+export function App({ startingLanguage }: { startingLanguage: Language }) {
+  const [language, setLanguage] = useState(startingLanguage)
   const [introVisible, setIntroVisible] = useState(() => !stored(introStorageKey, false))
   const introHelp = useRef<HTMLButtonElement>(null)
   const directoryTrigger = useRef<HTMLButtonElement | null>(null)
@@ -66,6 +66,7 @@ export function App() {
   }, [])
 
   function changeLanguage(value: Language) {
+    document.documentElement.lang = value
     setLanguage(value)
     saveLanguage(value)
   }
@@ -88,10 +89,8 @@ export function App() {
   }, [base])
 
   useEffect(() => {
-    document.documentElement.lang = language
     document.title = 'LuxPine · ' + t.main
-    document.querySelector('meta[name="description"]')?.setAttribute('content', t.description)
-  }, [language, t])
+  }, [t.main])
 
   useEffect(() => {
     if (status !== 'checking') return

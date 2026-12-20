@@ -10,7 +10,11 @@ export function initialLanguage(): Language {
   } catch {
     // Storage may be unavailable.
   }
-  return (navigator.languages?.[0] || navigator.language || '').toLowerCase().startsWith('es') ? 'es' : 'en'
+  for (const locale of [...(navigator.languages ?? []), navigator.language]) {
+    const language = locale?.toLowerCase().split('-')[0]
+    if (language === 'es' || language === 'en') return language
+  }
+  return 'en'
 }
 
 export function saveLanguage(language: Language) {
@@ -21,8 +25,8 @@ export const LanguageContext = createContext<Language>('en')
 
 export const copy = {
   es: {
-    language: 'Idioma', home: 'LuxPine, volver al inicio', tree: 'Árbol de Navidad',
-    main: 'El pino de los cuentos', description: 'Leé cuentos navideños y colgá tu propia historia en el pino de LuxPine.',
+    languageSwitch: 'Interfaz en inglés (ES/EN)', home: 'LuxPine, volver al inicio', tree: 'Árbol de Navidad',
+    main: 'El pino de los cuentos',
     introSubtitle: 'Cuentos navideños de 3 escenas. Tocá una esfera para leer o la estrella para buscar.',
     introHelp: 'Cómo funciona LuxPine', introDismiss: 'Cerrar ayuda',
     introIdea: 'Escribí una idea en la web o', introAgent: 'probá en ASI:One',
@@ -64,8 +68,8 @@ export const copy = {
     playlist: 'Playlist navideña', nextTrack: 'Siguiente pista', track: (n: number) => 'Pista ' + n,
   },
   en: {
-    language: 'Language', home: 'LuxPine, go home', tree: 'Christmas tree',
-    main: 'The story tree', description: 'Read Christmas stories and hang your own story on the LuxPine tree.',
+    languageSwitch: 'English interface (ES/EN)', home: 'LuxPine, go home', tree: 'Christmas tree',
+    main: 'The story tree',
     introSubtitle: '3-scene holiday stories. Tap an ornament to read or the star to search.',
     introHelp: 'How LuxPine works', introDismiss: 'Dismiss help',
     introIdea: 'Enter an idea on the web or', introAgent: 'try ASI:One',
