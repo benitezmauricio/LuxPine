@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown, CircleAlert, LoaderCircle, Plus, Snowflake } from 'lucide-react'
-import { canChangeApi, createStory, initialApi, listStories, loadAudiences, readStory, saveApi, saveAudiences } from './api'
+import { canChangeApi, createStory, initialApi, listStories, readStory, saveApi } from './api'
 import { ConnectionDialog, CreateDialog, StoryDialog, orbTransitionMs } from './Dialogs'
 import { prepareSceneImage } from './sceneArtwork'
 import { LanguageSwitch } from './LanguageSwitch'
@@ -15,6 +15,11 @@ type Status = 'checking' | 'live' | 'unavailable'
 type Overlay = 'connection' | 'create' | 'reader'
 
 const filters: AudienceFilter[] = ['todas', 'infantil', 'grandes']
+
+function audienceOf(story: Summary): Audience {
+  // Keep the same default for legacy stories on every device.
+  return story.audience === 'adults' ? 'grandes' : 'infantil'
+}
 
 function setStoryLink(id: string | null) {
   const url = new URL(window.location.href)
@@ -31,7 +36,6 @@ export function App() {
   const [status, setStatus] = useState<Status>('checking')
   const [elapsed, setElapsed] = useState(0)
   const [apiStories, setApiStories] = useState<Summary[]>([])
-  const [audiences, setAudiences] = useState(() => loadAudiences(base))
   const [filter, setFilter] = useState<AudienceFilter>('todas')
   const [page, setPage] = useState(0)
   const [focus, setFocus] = useState<OrbFocus | null>(null)
@@ -124,10 +128,6 @@ export function App() {
   }, [])
 
   const all = status === 'live' ? apiStories : []
-  function audienceOf(story: Summary): Audience {
-    if (story.audience) return story.audience === 'adults' ? 'grandes' : 'infantil'
-    return audiences[story.id] ?? 'infantil'
-  }
   const filtered = filter === 'todas' ? all : all.filter((story) => audienceOf(story) === filter)
   const pageCount = Math.max(1, Math.ceil(filtered.length / ornamentsPerPage))
   const currentPage = Math.min(page, pageCount - 1)
@@ -136,7 +136,6 @@ export function App() {
   function connect(address: string) {
     saveApi(address)
     setBase(address)
-    setAudiences(loadAudiences(address))
     retryConnection()
     setPage(0)
     setOverlay(null)
@@ -235,16 +234,13 @@ export function App() {
       const story = await createStory(base, input, language, controller.signal, onSave)
       if (controller.signal.aborted) return
       prepareSceneImage(story, 0)
-      const updated = { ...audiences, [story.id]: input.audience }
-      setAudiences(updated)
-      saveAudiences(base, updated)
       setApiStories((current) => [...current, story].sort((first, second) => first.tree_slot - second.tree_slot))
       setFilter('todas')
       setPage(Math.floor(all.filter((item) => item.tree_slot < story.tree_slot).length / ornamentsPerPage))
       setStoryLink(story.id)
       opener.current = document.getElementById('create-ornament')
       setFocus(focusSphere(null, story.ornament_color))
-      setReader({ story, audience: input.audience })
+      setReader({ story, audience: audienceOf(story) })
       setOverlay('reader')
     } catch (error) {
       if (!controller.signal.aborted) setRetry((value) => value + 1)

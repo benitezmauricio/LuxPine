@@ -1,4 +1,4 @@
-import type { Audience, Draft, Story, StoryInput, Summary, Translation } from './stories'
+import type { Draft, Story, StoryInput, Summary, Translation } from './stories'
 import type { Language } from './i18n'
 import { ApiHttpError, retryWhileWaking } from './apiRetry'
 
@@ -45,18 +45,12 @@ export function saveApi(address: string) {
   persist(API_KEY, address)
 }
 
-export function loadAudiences(base: string) {
-  return stored<Record<string, Audience>>('luxpine:audiences:' + base, {})
-}
-
-export function saveAudiences(base: string, audiences: Record<string, Audience>) {
-  persist('luxpine:audiences:' + base, audiences)
-}
-
 async function request<T>(base: string, path: string, signal: AbortSignal, body?: object, timeout = 4500): Promise<T> {
   const response = await fetch(apiAddress(base) + '/api/v1/stories' + path, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
-    ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+    ...(body
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      : { cache: 'no-store' }),
   })
   if (!response.ok) throw new ApiHttpError(response.status)
   return response.json() as Promise<T>
