@@ -8,11 +8,11 @@ const outfits = {
 } as const
 
 type Outfit = keyof typeof outfits
-type Group = { members: Outfit[]; direction: 'east' | 'west'; delay: number; duration: number; lantern?: boolean }
+type Group = { members: Outfit[]; direction: 'east' | 'west'; delay: number; duration: number; lantern?: boolean; scale?: number }
 
 const groups: Record<'back' | 'front', Group[]> = {
   back: [
-    { members: ['traveler', 'child', 'neighbor'], direction: 'east', delay: -13, duration: 43, lantern: true },
+    { members: ['traveler', 'child', 'neighbor'], direction: 'east', delay: -13, duration: 43, lantern: true, scale: 1.12 },
     { members: ['hiker', 'neighbor'], direction: 'west', delay: -24, duration: 47 },
     { members: ['traveler'], direction: 'east', delay: -37, duration: 51, lantern: true },
   ],
@@ -69,9 +69,9 @@ function Walker({ outfit, lantern }: { outfit: Outfit; lantern: boolean }) {
 export function Crossing({ front = false }: { front?: boolean }) {
   return (
     <div className={'crossing ' + (front ? 'crossing-front' : 'crossing-back')} aria-hidden="true">
-      {groups[front ? 'front' : 'back'].map(({ members, direction, delay, duration, lantern }, lane) => (
+      {groups[front ? 'front' : 'back'].map(({ members, direction, delay, duration, lantern, scale }, lane) => (
         <div key={delay} className={'walker-group ' + direction}
-          style={{ '--lane': lane, animationDelay: delay + 's', animationDuration: duration + 's' } as CSSProperties}>
+          style={{ '--lane': lane, '--group-scale': scale, animationDelay: delay + 's', animationDuration: duration + 's' } as CSSProperties}>
           {members.map((outfit, index) => <Walker key={outfit} outfit={outfit} lantern={Boolean(lantern && index === 0)} />)}
         </div>
       ))}

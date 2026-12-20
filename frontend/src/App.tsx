@@ -280,7 +280,11 @@ export function App() {
     }
   }
 
-  const connectionStatus = <><span className={'connection-dot ' + status} aria-hidden="true" />{t[status]}</>
+  const connectionStatus = <>
+    <span className={'connection-dot ' + status} aria-hidden="true" />
+    <span className="connection-label">{t[status]}</span>
+    <span className="connection-compact" aria-hidden="true">{t.connectionCompact[status]}</span>
+  </>
 
   return (
     <LanguageContext.Provider value={language}>
@@ -303,7 +307,7 @@ export function App() {
             ) : <span className="connection-button connection-status" role="status">{connectionStatus}</span>}
             <button type="button" id="create-ornament" className="button-gold create-button" disabled={status !== 'live'}
               aria-describedby={status !== 'live' ? 'create-unavailable' : undefined} onClick={() => showOverlay('create')}>
-              <Plus size={19} strokeWidth={2} aria-hidden="true" /><span>{t.create}</span>
+              <Plus size={19} strokeWidth={2} aria-hidden="true" /><span>{t.createAction}</span>
             </button>
           </div>
         </div>
@@ -312,7 +316,7 @@ export function App() {
             {filters.map((option) => (
               <button type="button" key={option} aria-pressed={filter === option}
                 onClick={() => selectFilter(option)}>
-                {t[option]}
+                {option === 'grandes' ? t.directoryAdults : t[option]}
               </button>
             ))}
           </div>

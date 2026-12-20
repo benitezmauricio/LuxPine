@@ -64,7 +64,7 @@ const snowflakes = Array.from({ length: 42 }, (_, index) => ({
   delay: -(index * 3.79 % 29),
 }))
 
-const twinkles = [[50, 10], [48, 22], [55, 30], [43, 38], [57, 44], [40, 48], [53, 50], [62, 54], [39, 60], [51, 68], [65, 66], [33, 75], [55, 78], [42, 77], [64, 80]]
+const twinkles = [[48, 22], [55, 30], [43, 38], [57, 44], [40, 48], [53, 50], [62, 54], [39, 60], [51, 68], [65, 66], [33, 75], [55, 78], [42, 77], [64, 80]]
 
 const chimneys = [
   { x: 19.85, y: 16.6, wind: -1 },
@@ -171,11 +171,13 @@ export function WinterScene({ stories, focus, zoomed, filter, selectedStoryId, d
               <img className="tree-image" src={tree} alt="" fetchPriority="high" />
               <div className="ambient-light" aria-hidden="true">
                 {twinkles.map(([left, top], index) => (
-                  <i key={index} className={index === 0 ? 'star-twinkle' : ''} style={{ left: left + '%', top: top + '%', animationDelay: -(index * 0.71) + 's' }} />
+                  <i key={index} style={{ left: left + '%', top: top + '%', animationDelay: -(index * 0.71) + 's' }} />
                 ))}
               </div>
               <button className="tree-directory-button" type="button" aria-label={t.openDirectory}
-                aria-haspopup="dialog" aria-expanded={directoryOpen} onClick={event => onDirectory(event.currentTarget)} />
+                aria-haspopup="dialog" aria-expanded={directoryOpen} onClick={event => onDirectory(event.currentTarget)}>
+                <span className="tree-directory-hint" aria-hidden="true">{t.searchStories}</span>
+              </button>
               <div className="ornaments" key={filter + ':' + page}>
                 {stories.map((story, index) => {
                   const { x, y } = positions[index]
