@@ -2,6 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Check, LoaderCircle, Plug, Sparkles, X } from 'lucide-react'
 import { apiAddress, translateStory } from './api'
+import winterVillage from './assets/winter-village.png'
 import { LanguageContext, originalLanguageLabel, useCopy } from './i18n'
 import type { Language } from './i18n'
 import { LanguageSwitch } from './LanguageSwitch'
@@ -103,9 +104,15 @@ export function CreateDialog({ onCreate, onClose }: {
 
   return (
     <Dialog title={t.create} onClose={onClose} locked={pending} className="create-dialog">
-      <div className="dialog-emblem"><Sparkles size={22} /></div>
-      <h2>{t.create}</h2>
-      <p className="dialog-intro">{t.createIntro}</p>
+      <header className="create-hero">
+        <div>
+          <h2>{t.create}</h2>
+          <p className="dialog-intro">{t.createIntro}</p>
+        </div>
+        <div className="create-hero-ornament" aria-hidden="true">
+          <div className="create-hero-glass"><img src={winterVillage} alt="" width={1672} height={941} /></div>
+        </div>
+      </header>
       <form onSubmit={(event) => void submit(event)} className="dialog-form">
         <label htmlFor="story-title">{t.title} <span>({t.optional})</span></label>
         <input id="story-title" value={title} maxLength={100} placeholder={t.titlePlaceholder} autoFocus
@@ -141,11 +148,20 @@ export function CreateDialog({ onCreate, onClose }: {
           </>}
         </div>
         {error && <p className="form-error" role="alert">{t.writeError}</p>}
+        {phase && (
+          <div className="create-progress">
+            <p className="dialog-progress" role="status">{t[phase]}</p>
+            <div className="create-progress-track" data-phase={phase} role="progressbar"
+              aria-label={t.creationProgress} aria-valuemin={0} aria-valuemax={2}
+              aria-valuenow={phase === 'writing' ? 0 : 1} aria-valuetext={t[phase]}>
+              <span /><span />
+            </div>
+          </div>
+        )}
         <button className="button-gold" type="submit" disabled={!canSubmit}>
           {pending ? <LoaderCircle size={18} className="spin" /> : <Sparkles size={18} />}
           {t.hang}
         </button>
-        {phase && <p className="dialog-progress" role="status">{t[phase]}</p>}
       </form>
     </Dialog>
   )
