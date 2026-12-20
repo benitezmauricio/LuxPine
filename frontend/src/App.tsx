@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown, CircleAlert, LoaderCircle, Plus, Snowflake } from 'lucide-react'
 import { canChangeApi, createStory, initialApi, listStories, readStory, saveApi } from './api'
-import { ConnectionDialog, CreateDialog, StoryDialog, orbTransitionMs } from './Dialogs'
+import { ConnectionDialog, CreateDialog, StoryDialog, readerCloseDelay } from './Dialogs'
 import { prepareSceneImage } from './sceneArtwork'
 import { LanguageSwitch } from './LanguageSwitch'
 import { MusicToggle } from './MusicToggle'
@@ -203,7 +203,7 @@ export function App() {
     readerRequest.current?.abort()
     setClosing(true)
     setStoryLink(null)
-    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : orbTransitionMs
+    const delay = readerCloseDelay()
     closeTimer.current = window.setTimeout(() => {
       closeTimer.current = undefined
       setOverlay(null)
@@ -254,7 +254,7 @@ export function App() {
 
   return (
     <LanguageContext.Provider value={language}>
-    <div className="app-shell">
+    <div className="app-shell" data-overlay-open={overlay !== null}>
       <header className="main-header w-full">
         <div className="header-inner">
           <a className="brand" href={window.location.pathname} aria-label={t.home}>

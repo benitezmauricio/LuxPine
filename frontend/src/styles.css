@@ -424,6 +424,40 @@ button.connection-button:hover { background: #263b37; border-color: #9fc8b65c; }
   .ornaments { --ornament-size: clamp(15px, 3.4cqh, 22px); }
 }
 
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  .brand, .connection-button, .filters, .experience-meta p, .music-player, .portal-close {
+    backdrop-filter: none; background: #172942ed;
+  }
+  .dialog::backdrop { backdrop-filter: none; background: #091415d6; }
+  .crossing-back, .person-shadow, .crossing-back .person-shadow, .walker-lantern,
+  .chimney-mouth i, .shooting-star, .countdown-sign, .create-hero-ornament { filter: none; }
+  .ambient-light i { box-shadow: 0 0 5px 1px #ffc96c; mix-blend-mode: normal; }
+  .ambient-light .star-twinkle { box-shadow: 0 0 12px 5px #f8c55f; }
+  .snow i { box-shadow: none; }
+  .music-button.is-playing { animation: none; }
+  .create-hero-ornament[data-pending="true"] .create-hero-glass::after {
+    animation-name: mobile-ornament-pulse;
+  }
+  .app-shell[data-overlay-open="true"] .winter-stage * { animation-play-state: paused; }
+  .winter-world, .winter-world.is-zoomed { transform: none; transition: none; }
+  .ornament-button, .portal-close, .reader-nav button { touch-action: manipulation; }
+  .ornament-glass { transition: transform 150ms ease-out; }
+  .ornament-button:active .ornament-glass { transform: scale(.88); transition: none; }
+  .ornament-button:active .ornament-title { border-color: var(--gold); }
+
+  .story-portal, .story-portal.is-open {
+    height: 100dvh; clip-path: none; opacity: 1; background: #122138;
+    transition: opacity var(--mobile-orb-duration) ease-out;
+  }
+  .story-portal.is-closing { opacity: 0; }
+  .story-portal .portal-interior, .story-portal.is-open .portal-interior { opacity: 1; transition: none; }
+  .portal-glass { display: none; }
+  .portal-loading { background: #122138; }
+  .reader-nav > button { min-height: 44px; }
+}
+
+@keyframes mobile-ornament-pulse { 50% { opacity: .55; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; }
   .snow i, .crossing, .shooting-star, .chimney-smoke { display: none; }
