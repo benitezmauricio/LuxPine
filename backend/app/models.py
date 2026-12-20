@@ -28,7 +28,6 @@ class Story(Base):
     ornament_color: Mapped[str] = mapped_column(String(40))
     tree_slot: Mapped[int] = mapped_column(unique=True)
     theme: Mapped[str] = mapped_column(String(100))
-    weather: Mapped[str] = mapped_column(String(100))
     palette: Mapped[list[str]] = mapped_column(ARRAY(String(40)))
     character: Mapped[str] = mapped_column(String(160))
     created_at: Mapped[datetime] = mapped_column(
@@ -54,7 +53,6 @@ class StoryScene(Base):
     scene_order: Mapped[int]
     narrative_text: Mapped[str] = mapped_column(Text)
     visual_cue: Mapped[str] = mapped_column(String(240))
-    mood: Mapped[str] = mapped_column(String(80))
     image_prompt: Mapped[str | None] = mapped_column(Text)
     image_url: Mapped[str | None] = mapped_column(Text)
     story: Mapped[Story] = relationship(back_populates="scenes")

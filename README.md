@@ -88,7 +88,6 @@ classDiagram
         VARCHAR ornament_color [40]
         INTEGER tree_slot
         VARCHAR theme [100]
-        VARCHAR weather [100]
         VARCHAR[] palette [40]
         VARCHAR character [160]
         TIMESTAMPTZ created_at
@@ -99,7 +98,6 @@ classDiagram
         INTEGER scene_order
         TEXT narrative_text
         VARCHAR visual_cue [240]
-        VARCHAR mood [80]
         TEXT image_prompt
         TEXT image_url
     }

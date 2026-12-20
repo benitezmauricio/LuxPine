@@ -18,6 +18,11 @@ def migrate_story_columns(connection: Connection) -> None:
                      if name not in existing]
         if additions:
             connection.execute(text(f"ALTER TABLE {table} " + ", ".join(additions)))
+        if table == "stories" and "weather" in existing:
+            connection.execute(text("ALTER TABLE stories DROP COLUMN IF EXISTS weather"))
+        if table == "story_scenes" and "mood" in existing:
+            connection.execute(text("ALTER TABLE story_scenes DROP COLUMN IF EXISTS mood"))
+    connection.execute(text("UPDATE stories SET audience = 'kids' WHERE audience IS NULL"))
 
 
 def initialize_story_schema(connection: Connection) -> None:

@@ -86,7 +86,6 @@ export async function createStory(base: string, input: StoryInput, language: Lan
     title: language === 'en' ? draft.title : input.title || draft.title,
     ornament_color: draft.ornament_color,
     theme: draft.theme,
-    weather: draft.weather,
     palette: draft.palette,
     character: draft.character,
     scenes: draft.scenes,

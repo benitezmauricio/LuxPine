@@ -36,7 +36,7 @@ P0 = obligatorio para la `v1` y demo base. P1 = solo cuando P0 esté desplegado 
 | :--- | :--- |
 | **P0** | Base de datos **PostgreSQL** real con tablas `stories` y `story_scenes` + seed inicial de 3 cuentos navideños para que el árbol no arranque vacío. |
 | **P0** | Backend **FastAPI (Python)** con endpoints REST para listar esferas, ver detalle de un cuento, sugerir giro/autocompletar cuento y guardar cuento nuevo. |
-| **P0** | Motor narrativo conectado a **Nebius Token Factory** (SDK `openai` en Python) que devuelve JSON estructurado: título, 3 escenas cortas y metadatos visuales (`theme`, `weather`, `palette`, `character`). |
+| **P0** | Motor narrativo conectado a **Groq** con un cliente compatible con OpenAI y respaldo local. Devuelve JSON estructurado con título, 3 escenas cortas, temática, paleta y personaje. |
 | **P0** | Agente **Fetch.ai (`uAgents`)** operativo con el snippet oficial de Merry Shipmas (`X-MS-Ingest-Key`) que procesa mensajes y crea cuentos en la misma base PostgreSQL. |
 | **P0** | Frontend creado en **Lovable** (React + Tailwind) conectado a FastAPI: pino interactivo con esferas encendidas, modal de creación asistida y visor de cuento + escena 2D animada (SVG/Canvas/CSS). |
 | **P0** | Despliegue público sin muro de contraseña (URL viva para `v1`) + README reproducible. |
@@ -112,8 +112,8 @@ Usar `UUID` como clave primaria y `TIMESTAMPTZ` en UTC.
 
 | Tabla | Columnas clave |
 | :--- | :--- |
-| `stories` | `id (UUID PK)`, `title (VARCHAR)`, `author_name (VARCHAR)`, `prompt_seed (TEXT)`, `source (VARCHAR: 'WEB' \| 'ASI_ONE')`, `ornament_color (VARCHAR)`, `tree_slot (INT)`, `theme (VARCHAR)`, `weather (VARCHAR)`, `created_at (TIMESTAMPTZ)` |
-| `story_scenes` | `id (UUID PK)`, `story_id (UUID FK -> stories.id ON DELETE CASCADE)`, `scene_order (INT: 1..3)`, `narrative_text (TEXT)`, `visual_cue (VARCHAR)`, `mood (VARCHAR)` |
+| `stories` | `id (UUID PK)`, `title (VARCHAR)`, `author_name (VARCHAR)`, `prompt_seed (TEXT)`, `source (VARCHAR: 'WEB' \| 'ASI_ONE')`, `language (VARCHAR)`, `audience (VARCHAR)`, `translations (JSONB)`, `ornament_color (VARCHAR)`, `tree_slot (INT)`, `theme (VARCHAR)`, `palette (VARCHAR[])`, `character (VARCHAR)`, `created_at (TIMESTAMPTZ)` |
+| `story_scenes` | `id (UUID PK)`, `story_id (UUID FK -> stories.id ON DELETE CASCADE)`, `scene_order (INT: 1..3)`, `narrative_text (TEXT)`, `visual_cue (VARCHAR)`, `image_prompt (TEXT)`, `image_url (TEXT)` |
 
 ## 08. Contrato REST (`/api/v1`)
 Puerto local del backend: `8000`. CORS configurado para el origen de Lovable y `http://localhost:5173`.
@@ -133,7 +133,7 @@ Puerto local del backend: `8000`. CORS configurado para el origen de Lovable y `
    - `[PENDIENTE: Pegar aquí el snippet copiado del panel de LuxPine]`
 2. **Nebius Token Factory (`backend/app/story_engine.py`):**
    - Usar el cliente oficial `openai.OpenAI(base_url="https://api.studio.nebius.com/v1/", api_key=...)`.
-   - Exigir respuesta en JSON válido con `title`, `ornament_color`, `theme`, `weather` y un arreglo `scenes` de 3 objetos.
+   - Exigir JSON válido con `title`, `ornament_color`, `theme`, `palette`, `character` y un arreglo `scenes` de 3 objetos. Las historias nuevas guardan una temática de hasta 3 palabras y 28 caracteres.
    - Incluir un modo *fallback* claro si `NEBIUS_API_KEY` está vacía en desarrollo local, etiquetado explícitamente como modo demo.
 3. **Shelled AI (`backend/app/shelled_mcp.py`):**
    - Conectar al menos un MCP sin llave disponible en `shelled.ai/merry-shipmas` para enriquecer las sugerencias del agente sin requerir saldo de créditos.
