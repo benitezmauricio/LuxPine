@@ -39,6 +39,11 @@ const pageColors = [
 export const ornamentsPerPage = branchRows.flat().length
 export type OrbFocus = { x: number; y: number; radius: number; color: string }
 
+export function ornamentColor(index: number) {
+  const page = Math.floor(index / ornamentsPerPage)
+  return ornamentPalette[pageColors[page % pageColors.length][index % ornamentsPerPage]]
+}
+
 function branchPositions(count: number) {
   let offset = 0
   return branchRows.flatMap((row) => {
@@ -136,6 +141,8 @@ interface SceneProps {
   zoomed: boolean
   filter: AudienceFilter
   selectedStoryId?: string
+  directoryOpen: boolean
+  onDirectory: (button: HTMLButtonElement) => void
   onSelect: (story: Summary, focus: OrbFocus) => void
   onPrepare: (id: string) => void
   page: number
@@ -144,11 +151,10 @@ interface SceneProps {
   children?: ReactNode
 }
 
-export function WinterScene({ stories, focus, zoomed, filter, selectedStoryId, onSelect, onPrepare, page, pageCount, onPage, children }: SceneProps) {
+export function WinterScene({ stories, focus, zoomed, filter, selectedStoryId, directoryOpen, onDirectory, onSelect, onPrepare, page, pageCount, onPage, children }: SceneProps) {
   const t = useCopy()
   const language = useContext(LanguageContext)
   const positions = branchPositions(stories.length)
-  const colors = pageColors[page % pageColors.length]
   return (
     <section className="winter-frame" aria-label={t.tree}>
       <div className="winter-window">
@@ -168,13 +174,15 @@ export function WinterScene({ stories, focus, zoomed, filter, selectedStoryId, o
                   <i key={index} className={index === 0 ? 'star-twinkle' : ''} style={{ left: left + '%', top: top + '%', animationDelay: -(index * 0.71) + 's' }} />
                 ))}
               </div>
+              <button className="tree-directory-button" type="button" aria-label={t.openDirectory}
+                aria-haspopup="dialog" aria-expanded={directoryOpen} onClick={event => onDirectory(event.currentTarget)} />
               <div className="ornaments" key={filter + ':' + page}>
                 {stories.map((story, index) => {
                   const { x, y } = positions[index]
                   const title = displayStoryText(story.translated_titles?.[language] ?? story.title)
                   const style = {
                     left: x + '%', top: y + '%',
-                    '--ornament': ornamentPalette[colors[index]],
+                    '--ornament': ornamentColor(page * ornamentsPerPage + index),
                   } as CSSProperties
                   return (
                     <button className="ornament-button" id={'ornament-' + story.id} key={story.id} style={style} type="button"
