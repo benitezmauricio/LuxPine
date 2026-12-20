@@ -1,6 +1,7 @@
 import type { Language } from './i18n'
 
 const labels = [
+  ['Mágico', 'Magical'], ['Comedia', 'Comedy'], ['Nostalgia', 'Nostalgia'], ['Aventura', 'Adventure'], ['Misterio', 'Mystery'],
   ['Aventura navideña', 'Christmas adventure'], ['comedia navideña', 'Christmas comedy'],
   ['fantasía navideña', 'Christmas fantasy'], ['misterio navideño', 'Christmas mystery'],
   ['magia navideña', 'Christmas magic'], ['drama navideño', 'Christmas drama'], ['nostalgia navideña', 'Christmas nostalgia'],

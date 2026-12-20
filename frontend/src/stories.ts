@@ -3,6 +3,7 @@ export type AudienceFilter = Audience | 'todas'
 import type { Language } from './i18n'
 
 export type Tone = 'magical' | 'funny' | 'nostalgic' | 'adventure'
+export type ThemePreset = Tone | 'friendship' | 'mystery'
 
 export interface Summary {
   id: string
@@ -46,7 +47,10 @@ export interface StoryInput {
   audience: Audience
 }
 
-export const tones: Tone[] = ['magical', 'funny', 'nostalgic', 'adventure']
+export const themesByAudience: Record<Audience, readonly ThemePreset[]> = {
+  infantil: ['magical', 'adventure', 'friendship'],
+  grandes: ['funny', 'nostalgic', 'mystery', 'adventure'],
+}
 
 export function displayStoryText(text: string) {
   return text.replace(/^\s*@agent1[a-z0-9]+[ \t]*[:–—-]?[ \t]*/gim, '')
