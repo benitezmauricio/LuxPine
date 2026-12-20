@@ -35,8 +35,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .header-inner > *, .filters { pointer-events: auto; }
 .filter-hud { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; margin-top: calc(9 * var(--hud-unit)); }
 .filter-hud > .filters:first-child { grid-column: 2; }
-.filter-hud .language-switch { justify-self: end; margin-inline-end: clamp(4px, 2vw, 28px); gap: 1px; padding: 2px; }
-.filters.language-switch button { padding-inline: clamp(5px, 1.3vw, 10px); }
+.filter-hud .language-switch { justify-self: end; margin-inline-end: clamp(4px, 2vw, 28px); }
 .intro-hud {
   position: absolute; inset-inline-start: calc(28 * var(--hud-unit)); top: calc(62 * var(--hud-unit));
   width: min(22rem, 27vw); color: #f3e9d7;
@@ -103,6 +102,24 @@ button.connection-button:hover { background: #263b37; border-color: #9fc8b65c; }
 .filters button { color: #e2edff; border-radius: 99px; padding: calc(7 * var(--hud-unit)) calc(12 * var(--hud-unit)); font-size: max(11px, calc(13 * var(--hud-unit))); white-space: nowrap; }
 .filters button:hover { color: #fff3dc; background: #eaf1ff20; }
 .filters button[aria-pressed="true"] { color: #ffdfaa; font-weight: 650; background: #edc78833; box-shadow: inset 0 0 0 1px #ffdc9f65; }
+.language-switch {
+  --switch-position: 0;
+  position: relative; display: grid; grid-template-columns: 1fr 1fr; place-items: center;
+  inline-size: 76px; min-block-size: 36px; padding: 3px; border: 1px solid #e6f0ff3e;
+  border-radius: 99px; background: #172942ed; color: #e2edff; font-size: .8125rem;
+  touch-action: pan-y; user-select: none; pointer-events: auto;
+}
+.language-switch[aria-checked="true"] { --switch-position: 1; }
+.language-switch::before {
+  content: ""; position: absolute; inset: 3px auto 3px 3px; width: calc((100% - 6px) / 2);
+  border-radius: inherit; background: #edc78838; box-shadow: inset 0 0 0 1px #ffdc9f65;
+  transform: translateX(calc(100% * var(--switch-position))); transition: transform 170ms ease-out;
+}
+.language-switch[data-dragging="true"]::before { transition: none; }
+.language-switch span { position: relative; pointer-events: none; }
+.language-switch[data-side="es"] span[lang="es"], .language-switch[data-side="en"] span[lang="en"] {
+  color: #ffdfaa; font-weight: 650;
+}
 
 .winter-window { isolation: isolate; container-type: size; }
 .winter-world { position: absolute; inset: 0; transform-origin: var(--orb-x, 50%) var(--orb-y, 48%); transition: transform 780ms cubic-bezier(.35,.04,.18,1); }
@@ -431,7 +448,6 @@ button.connection-button:hover { background: #263b37; border-color: #9fc8b65c; }
 .directory-dialog .dialog-close { width: 44px; min-height: 44px; }
 .directory-tools { display: grid; gap: 10px; margin: 12px 0 8px; --hud-unit: 1px; }
 .directory-tools .language-switch { justify-self: start; }
-.directory-tools .language-switch button { min-height: 36px; }
 .directory-search {
   display: flex; align-items: center; gap: 8px; padding: 0 10px; min-height: 44px;
   color: #dfebf8; background: #101e33; border: 1px solid #adbed36b; border-radius: 10px;
@@ -569,9 +585,10 @@ button.connection-button:hover { background: #263b37; border-color: #9fc8b65c; }
   }
   .filter-hud > .filters:first-child { grid-column: 1; gap: 2px; padding: 2px; }
   .filter-hud .language-switch { margin-inline-end: 0; }
-  .filter-hud > .filters > button, .language-switch > button, .directory-tools .language-switch > button {
+  .filter-hud > .filters > button {
     min-height: 44px; min-width: 42px; padding: 0 8px; font-size: .8125rem; touch-action: manipulation;
   }
+  .language-switch { inline-size: 90px; min-block-size: 44px; }
   .header-actions { min-width: 0; }
   .header-actions .create-button {
     min-height: 44px; max-width: 10rem; padding-inline: 9px; font-size: .8125rem;
@@ -613,6 +630,7 @@ button.connection-button:hover { background: #263b37; border-color: #9fc8b65c; }
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .001s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .001s !important; }
   .snow i, .crossing, .shooting-star, .chimney-smoke { display: none; }
   .winter-world { transition: none !important; }
+  .language-switch::before { transition: none !important; }
   .tree-directory-button:is(:hover, :focus-visible, :active)::before,
   .tree-directory-button:is(:hover, :focus-visible)::after { transform: none; }
 }
