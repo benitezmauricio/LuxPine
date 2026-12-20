@@ -79,13 +79,13 @@ export async function createStory(base: string, input: StoryInput, language: Lan
   const audience = input.audience === 'grandes' ? 'adults' : 'kids'
   const draft = await request<Draft & { illustrations_enabled?: boolean }>(base, '/suggest', signal, {
     idea: input.idea, mode: 'complete', language, title_hint: input.title || undefined,
-    tone: input.tone, audience,
+    theme_hint: input.theme, tone: input.tone, audience,
   }, 50000)
   onSave(Boolean(draft.illustrations_enabled && draft.scenes.some(scene => scene.image_prompt)))
   return request(base, '', signal, {
-    title: language === 'en' ? draft.title : input.title || draft.title,
+    title: input.title || draft.title,
     ornament_color: draft.ornament_color,
-    theme: draft.theme,
+    theme: input.theme,
     palette: draft.palette,
     character: draft.character,
     scenes: draft.scenes,

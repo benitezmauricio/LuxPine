@@ -49,6 +49,21 @@ class StoryEngineTests(TestCase):
             draft = story_engine.suggest_story(self.request)
         self.assertEqual(draft.theme, "Winter holiday mystery")
 
+    def test_explicit_title_and_theme_override_provider_and_fallback(self):
+        request = self.request.model_copy(update={
+            "title_hint": "La brújula verde", "theme_hint": "Winter mystery", "tone": None,
+        })
+        payload = story_engine.demo_story(self.request).model_dump()
+        for response in ((json.dumps(payload), "llm"), story_engine.StoryProviderUnavailable()):
+            with self.subTest(response=type(response).__name__):
+                provider = patch.object(story_engine, "complete_json", side_effect=response) if isinstance(
+                    response, Exception
+                ) else patch.object(story_engine, "complete_json", return_value=response)
+                with provider:
+                    draft = story_engine.suggest_story(request)
+                self.assertEqual(draft.title, "La brújula verde")
+                self.assertEqual(draft.theme, "Winter mystery")
+
     def test_image_regeneration_uses_story_and_scene_context(self):
         draft = story_engine.demo_story(self.request)
         story = StoryDetail.model_validate({

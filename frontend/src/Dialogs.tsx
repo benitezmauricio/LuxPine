@@ -71,19 +71,28 @@ export function CreateDialog({ onCreate, onClose }: {
   const t = useCopy()
   const [title, setTitle] = useState('')
   const [idea, setIdea] = useState('')
-  const [tone, setTone] = useState<Tone>('magical')
+  const [themeChoice, setThemeChoice] = useState<Tone | 'custom' | null>(null)
+  const [customTheme, setCustomTheme] = useState('')
   const [audience, setAudience] = useState<Audience>('infantil')
   const [phase, setPhase] = useState<'writing' | 'illustrating' | 'saving' | null>(null)
   const pending = phase !== null
   const [error, setError] = useState(false)
+  const isCustom = themeChoice === 'custom'
+  const theme = isCustom ? customTheme.trim().replace(/\s+/g, ' ').replace(/[\p{P}\s]+$/u, '')
+    : themeChoice ? t.themes[themeChoice] : ''
+  const invalidTheme = theme.length > 28 || theme.split(' ').length > 3
+  const canSubmit = Boolean(idea.trim() && theme && !invalidTheme && !pending)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (!idea.trim() || pending) return
+    if (!canSubmit) return
     setPhase('writing')
     setError(false)
     try {
-      await onCreate({ title: title.trim(), idea: idea.trim(), tone, audience },
+      await onCreate({
+        title: title.trim(), idea: idea.trim(), theme, tone: themeChoice && themeChoice !== 'custom' ? themeChoice : undefined,
+        audience,
+      },
         illustrations => setPhase(illustrations ? 'illustrating' : 'saving'))
     } catch {
       setError(true)
@@ -104,11 +113,23 @@ export function CreateDialog({ onCreate, onClose }: {
         <textarea id="story-idea" value={idea} required maxLength={950} rows={3}
           placeholder={t.ideaPlaceholder} onChange={(event) => setIdea(event.target.value)} disabled={pending} />
         <fieldset className="choice-field" disabled={pending}>
-          <legend>{t.tone}</legend>
+          <legend>{t.theme}</legend>
           <div className="form-choices">
-            {tones.map((option) => <label key={option}><input type="radio" name="tone" checked={option === tone} onChange={() => setTone(option)} /><span>{t.tones[option]}</span></label>)}
+            {tones.map((option) => <label key={option}><input type="radio" name="theme" checked={option === themeChoice} onChange={() => setThemeChoice(option)} /><span>{t.themes[option]}</span></label>)}
           </div>
+          <button className="button-muted custom-theme-toggle" type="button" aria-expanded={isCustom}
+            aria-controls="custom-story-theme" onClick={() => setThemeChoice(isCustom ? null : 'custom')}>
+            {isCustom ? t.closeCustomTheme : t.customTheme}
+          </button>
         </fieldset>
+        <div className="custom-theme-field" id="custom-story-theme" hidden={!isCustom}>
+          {isCustom && <>
+            <input aria-label={t.customTheme} placeholder={t.themePlaceholder} value={customTheme} autoFocus
+              required maxLength={28} disabled={pending} aria-describedby="custom-theme-hint" aria-invalid={invalidTheme}
+              onChange={(event) => setCustomTheme(event.target.value)} />
+            <small id="custom-theme-hint" className={invalidTheme ? 'form-error' : undefined}>{t.themeHint}</small>
+          </>}
+        </div>
         <fieldset className="choice-field" disabled={pending}>
           <legend>{t.audience}</legend>
           <div className="form-choices">
@@ -116,7 +137,7 @@ export function CreateDialog({ onCreate, onClose }: {
           </div>
         </fieldset>
         {error && <p className="form-error" role="alert">{t.writeError}</p>}
-        <button className="button-gold" type="submit" disabled={pending || !idea.trim()}>
+        <button className="button-gold" type="submit" disabled={!canSubmit}>
           {pending ? <LoaderCircle size={18} className="spin" /> : <Sparkles size={18} />}
           {t.hang}
         </button>
@@ -221,6 +242,7 @@ function StoryReader({ story, base, audience, closing, onClose, onTranslated }: 
   }, [base, closing, id, language, needsTranslation, onTranslated, retry])
 
   const reading = translation ?? story
+  const theme = displayStoryText(reading.theme)
   const scene = reading.scenes[index]
   const last = index === story.scenes.length - 1
   const palette = {
@@ -236,7 +258,7 @@ function StoryReader({ story, base, audience, closing, onClose, onTranslated }: 
       <section className="reader-sheet">
         <div className="reader-scroll" ref={scrollArea} tabIndex={0}>
           <div className="reader-titles">
-            <span className="story-tag">{t[audience]} <span aria-hidden="true">·</span> {storyLabel(displayStoryText(reading.theme), language)}</span>
+            <span className="story-tag">{t[audience]} <span aria-hidden="true">·</span> {original === language || translation ? theme : storyLabel(theme, language)}</span>
             <h2 id="story-reader-title">{displayStoryText(reading.title)}</h2>
           </div>
           <div className="reader-content" aria-live="polite">

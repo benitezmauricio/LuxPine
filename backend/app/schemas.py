@@ -100,8 +100,16 @@ class StorySuggestionRequest(BaseModel):
     mode: Literal["twist", "complete"]
     language: StoryLanguage = "es"
     title_hint: str | None = Field(default=None, min_length=1, max_length=160)
+    theme_hint: str | None = Field(default=None, min_length=1, max_length=28)
     tone: StoryTone | None = None
     audience: StoryAudience | None = None
+
+    @field_validator("theme_hint")
+    @classmethod
+    def validate_theme_hint(cls, value: str | None) -> str | None:
+        if value is not None and len(value.split()) > 3:
+            raise ValueError("La temática debe tener hasta tres palabras.")
+        return value
 
 
 class StorySuggestion(StoryDraft):

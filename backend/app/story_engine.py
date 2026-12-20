@@ -31,6 +31,9 @@ SYSTEM_PROMPT = (
     "de hasta 350. En modo twist, "
     "proponé un giro sorpresivo; en modo complete, cerrá el cuento. "
     "Reflejá la premisa y el tono solicitado en la narración. "
+    "Narrá la acción directamente. Revisá ortografía y concordancia. Evitá repetir conectores, "
+    "ideas o descripciones entre escenas. Evitá fórmulas como «basado en tu idea» dentro de la narración. "
+    "Si recibís title_hint o theme_hint, respetá su texto y desarrollá la historia alrededor de ellos. "
     "La primera escena puede ser irónica, cómica, caótica o melancólica si la idea lo pide. "
     "Cada image_prompt debe estar en inglés y describir la acción, personajes, encuadre y atmósfera "
     "concretos de esa escena. Las tres ilustraciones deben ser distintas y mantener una misma "
@@ -94,9 +97,9 @@ def demo_story(request: StorySuggestionRequest) -> StoryDraft:
             if request.mode == "twist" else "The neighbors finished the song, and its light guided families to the square."
         )
         return StoryDraft(
-            title=title,
+            title=request.title_hint or title,
             ornament_color="#F3B65A",
-            theme=theme_en,
+            theme=request.theme_hint or theme_en,
             palette=["#192841", "#F3B65A", "#F5F0E3"],
             character="a girl collecting lanterns",
             scenes=[
@@ -118,9 +121,9 @@ def demo_story(request: StorySuggestionRequest) -> StoryDraft:
         discovery = "Un farol apagado se encendió al escuchar una canción que nadie recordaba."
         ending = "Los vecinos completaron la canción y su luz guio a las familias hasta la plaza."
     return StoryDraft(
-        title=title,
+        title=request.title_hint or title,
         ornament_color="#F3B65A",
-        theme=theme_es,
+        theme=request.theme_hint or theme_es,
         palette=["#192841", "#F3B65A", "#F5F0E3"],
         character="una niña que recoge faroles",
         scenes=[
@@ -166,10 +169,12 @@ def complete_json(system: str, user: str, *, max_tokens: int) -> tuple[str, str]
     return choice.message.content, mode
 
 
-def parse_story_draft(content: str, language: StoryLanguage) -> StoryDraft:
+def parse_story_draft(content: str, request: StorySuggestionRequest) -> StoryDraft:
     payload = json.loads(content)
     if isinstance(payload, dict):
-        payload["theme"] = normalize_theme(payload.get("theme"), language)
+        if request.title_hint:
+            payload["title"] = request.title_hint
+        payload["theme"] = normalize_theme(request.theme_hint or payload.get("theme"), request.language)
         if isinstance(payload.get("scenes"), list):
             for scene in payload["scenes"]:
                 if isinstance(scene, dict) and "image_prompt" in scene:
@@ -193,7 +198,7 @@ def suggest_story(request: StorySuggestionRequest) -> StorySuggestion:
     system = "\n".join((language_prompt, SYSTEM_PROMPT, audience_prompt, TONE_PROMPTS.get(tone or "", "")))
     try:
         content, mode = complete_json(system, request.model_dump_json(exclude_none=True), max_tokens=STORY_MAX_TOKENS)
-        draft = parse_story_draft(content, request.language)
+        draft = parse_story_draft(content, request)
         if len({scene.image_prompt for scene in draft.scenes if scene.image_prompt}) != 3:
             logger.warning("El proveedor LLM no entregó tres prompts visuales distintos.")
         # Preserve a valid story even if the provider omitted its visual prompts.

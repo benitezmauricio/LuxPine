@@ -158,7 +158,7 @@ button.connection-button:hover { background: #263b37; border-color: #9fc8b65c; }
     radial-gradient(ellipse at 73% 70%, #ffe2ad28, transparent 43%),
     radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--ornament), #ffd69a 17%), var(--ornament) 51%, color-mix(in srgb, var(--ornament), #120f18 67%) 100%);
   box-shadow: inset 0 1px 1px #ffd79066, inset -1px -2px 3px #17121d54, 1px 3px 5px #140f0bc2, 0 0 5px #e7ae6638;
-  transition: transform 180ms ease-out, box-shadow 180ms ease-out; transform-origin: center -20%;
+  transition: transform 180ms ease-out, translate 180ms ease-out, box-shadow 180ms ease-out; transform-origin: center -20%;
 }
 .ornament-glass::before {
   content: ""; position: absolute; z-index: 1; bottom: 95%; left: 50%; translate: -50% 0;
@@ -171,6 +171,9 @@ button.connection-button:hover { background: #263b37; border-color: #9fc8b65c; }
 }
 .ornament-button:is(:hover, :focus-visible, [aria-expanded="true"]) .ornament-glass {
   transform: scale(1.08); box-shadow: inset 0 1px 2px #ffe0a28c, inset -1px -2px 3px #17121d54, 1px 3px 5px #140f0bc2, 0 0 8px #efc27a72;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .ornament-button:hover .ornament-glass { translate: 3px 0; }
 }
 .ornament-title {
   width: 100%; padding: 1px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 7px;
@@ -240,7 +243,9 @@ button.connection-button:hover { background: #263b37; border-color: #9fc8b65c; }
 .dialog-form { display: grid; gap: 8px; }
 .dialog-form > label, .choice-field legend { color: #f5ead9; font-size: .83rem; font-weight: 650; }
 .dialog-form > label span { font-weight: 400; color: var(--muted); }
-.dialog-form > input, .dialog-form textarea { min-width: 0; width: 100%; background: #131f1f; color: #fff5e6; border: 1px solid #9eb0a047; border-radius: 9px; padding: 9px 11px; font-size: .9rem; }
+.dialog-form > input, .dialog-form textarea, .custom-theme-field input { min-width: 0; width: 100%; background: #131f1f; color: #fff5e6; border: 1px solid #9eb0a047; border-radius: 9px; padding: 9px 11px; font-size: .9rem; }
+.custom-theme-toggle { min-height: 34px; margin-top: 8px; font-size: .8rem; }
+.custom-theme-field small { display: block; margin-top: 4px; }
 .dialog-form input::placeholder, .dialog-form textarea::placeholder { color: #bacac087; }
 .dialog-form textarea { resize: vertical; min-height: 74px; }
 .dialog-form > button { margin-top: 7px; }

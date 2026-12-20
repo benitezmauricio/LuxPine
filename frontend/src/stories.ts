@@ -41,7 +41,8 @@ export type Translation = Pick<Draft, 'title' | 'theme'> & { scenes: SceneDraft[
 export interface StoryInput {
   title: string
   idea: string
-  tone: Tone
+  theme: string
+  tone?: Tone
   audience: Audience
 }
 
