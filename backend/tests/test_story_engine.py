@@ -8,7 +8,7 @@ from openai import APIStatusError
 from pydantic import SecretStr
 
 from backend.app import story_engine
-from backend.app.schemas import StoryDetail, StorySuggestionRequest
+from backend.app.schemas import StoryCreate, StoryDetail, StorySuggestionRequest
 
 
 class StoryEngineTests(TestCase):
@@ -21,7 +21,7 @@ class StoryEngineTests(TestCase):
     def test_demo_keeps_long_premise_and_shortens_at_word_boundary(self):
         short = story_engine.demo_story(self.request)
         self.assertIn(self.request.idea, short.scenes[0].narrative_text)
-        self.assertEqual(short.theme, "Christmas adventure")
+        self.assertEqual(short.theme, "Adventure")
 
         idea = "a snow-covered lantern " * 42 + "at the end"
         long = story_engine.demo_story(self.request.model_copy(update={"idea": idea}))
@@ -73,6 +73,43 @@ class StoryEngineTests(TestCase):
                     draft = story_engine.suggest_story(request)
                 self.assertEqual(draft.title, "La brújula verde")
                 self.assertEqual(draft.theme, "Winter mystery")
+
+    def test_explicit_theme_is_cleaned_without_expanding_the_label(self):
+        payload = story_engine.demo_story(self.request).model_dump()
+        payload["theme"] = "Christmas adventure"
+        for raw, expected in (
+            ("comedia", "Comedia"),
+            ("aventura", "Aventura"),
+            ("comdia", "Comedia"),
+            ("aventra", "Aventura"),
+            ("magico", "Mágico"),
+            ("  aventura   de barrio y misterio… ", "Aventura de barrio"),
+            ("viaje extraordinariamente largo", "Viaje extraordinariamente"),
+            ("comedia navideña", "Comedia navideña"),
+            ("Holiday mystery", "Holiday mystery"),
+        ):
+            with self.subTest(theme=raw), patch.object(
+                story_engine, "complete_json", return_value=(json.dumps(payload), "llm"),
+            ):
+                request = StorySuggestionRequest.model_validate({
+                    **self.request.model_dump(), "theme_hint": raw,
+                })
+                draft = story_engine.suggest_story(request)
+                self.assertEqual(draft.theme, expected)
+                self.assertEqual(StoryCreate.model_validate({**draft.model_dump(), "theme": raw}).theme, expected)
+
+    def test_unspecified_theme_uses_short_prompt_and_local_genres(self):
+        for language, expected in (("es", "Comedia"), ("en", "Comedy")):
+            request = self.request.model_copy(update={"language": language, "tone": "funny"})
+            with self.subTest(language=language), patch.object(
+                story_engine, "complete_json", side_effect=story_engine.StoryProviderUnavailable,
+            ) as provider:
+                draft = story_engine.suggest_story(request)
+                prompt = provider.call_args.args[0]
+                self.assertIn("una a tres palabras", prompt)
+                self.assertIn("máximo de 28 caracteres", prompt)
+                self.assertIn("evitá palabras redundantes como navideña, navideño, Navidad, Christmas, holiday", prompt)
+                self.assertEqual(draft.theme, expected)
 
     def test_image_regeneration_uses_story_and_scene_context(self):
         draft = story_engine.demo_story(self.request)
