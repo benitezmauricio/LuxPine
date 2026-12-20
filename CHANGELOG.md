@@ -7,6 +7,20 @@ Todos los cambios notables de **LuxPine** se documentan en este archivo siguiend
 ### Added
 
 - Documentación bilingüe con el README en inglés como página principal y la versión original en [español](README.es.md). Ambas incluyen las capturas del pino y del lector.
+- La estrella del pino abre un directorio bilingüe con búsqueda por título y temática, filtros por público y la opción de abrir una historia al azar.
+- La ayuda inicial y el formulario de creación incluyen un enlace al agente de LuxPine en ASI:One.
+- Introducción bilingüe y ayuda que se puede cerrar y volver a abrir. (#37)
+
+### Changed
+
+- Escenas más desarrolladas, con un objetivo de 50 a 75 palabras por escena y mayor continuidad de la premisa. El generador local incluye un respaldo bilingüe para historias de pesebre. (#37)
+- Lector más liviano en pantallas táctiles, recuperación de la conexión al volver a la pestaña y mayor volumen de música en móvil. (#32, #34, #35)
+- Portada JPEG optimizada y metadatos para compartir por WhatsApp. (#33)
+
+### Fixed
+
+- ASI:One conserva la temática indicada por el usuario. Cuando el generador elige la temática, evita agregar calificativos navideños redundantes. (#36)
+- Comedia se distingue de Nostalgia con una esfera verde oliva en la vista previa. (#38)
 
 ## v2 — Experiencia bilingüe
 

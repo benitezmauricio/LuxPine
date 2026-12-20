@@ -16,6 +16,10 @@ export interface Summary {
   translated_titles?: Partial<Record<Language, string>>
 }
 
+export function audienceOf(story: Summary): Audience {
+  return story.audience === 'adults' ? 'grandes' : 'infantil'
+}
+
 export interface SceneDraft {
   narrative_text: string
   visual_cue: string

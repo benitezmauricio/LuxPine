@@ -2,6 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Check, LoaderCircle, Plug, Sparkles, X } from 'lucide-react'
 import { apiAddress, translateStory } from './api'
+import { asiOneUrl } from './asiOne'
 import { LanguageContext, originalLanguageLabel, useCopy } from './i18n'
 import type { Language } from './i18n'
 import { LanguageSwitch } from './LanguageSwitch'
@@ -32,7 +33,7 @@ function previewColor(themeChoice: ThemePreset | 'custom' | null, theme: string)
   return customPreviewColors[hash % customPreviewColors.length]
 }
 
-function Dialog({ children, title, onClose, className = '', locked = false }: {
+export function Dialog({ children, title, onClose, className = '', locked = false }: {
   children: ReactNode; title: string; onClose: () => void; className?: string; locked?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -189,6 +190,11 @@ export function CreateDialog({ onCreate, onClose }: {
           {t.hang}
         </button>
       </form>
+      <p className="create-chat">{t.createChat}{' '}
+        <a className="asi-one-link" href={asiOneUrl} target="_blank" rel="noopener noreferrer">
+          {t.openAgent} <span aria-hidden="true">↗</span>
+        </a>{' '}{t.agentAccount}
+      </p>
     </Dialog>
   )
 }

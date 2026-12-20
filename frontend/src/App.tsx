@@ -2,25 +2,24 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown, CircleAlert, LoaderCircle, Plus, Snowflake, X } from 'lucide-react'
 import { canChangeApi, createStory, initialApi, listStories, persist, readStory, saveApi, stored } from './api'
 import { ConnectionDialog, CreateDialog, StoryDialog, readerCloseDelay } from './Dialogs'
+import { StoryDirectory } from './StoryDirectory'
+import { asiOneUrl } from './asiOne'
 import { prepareSceneImage } from './sceneArtwork'
 import { LanguageSwitch } from './LanguageSwitch'
 import { MusicToggle } from './MusicToggle'
 import { copy, initialLanguage, LanguageContext, saveLanguage } from './i18n'
 import type { Language } from './i18n'
 import type { Audience, AudienceFilter, Story, StoryInput, Summary, Translation } from './stories'
-import { focusSphere, ornamentsPerPage, WinterScene } from './WinterScene'
+import { audienceOf } from './stories'
+import { focusSphere, ornamentColor, ornamentsPerPage, WinterScene } from './WinterScene'
 import type { OrbFocus } from './WinterScene'
 
 type Status = 'checking' | 'live' | 'unavailable'
-type Overlay = 'connection' | 'create' | 'reader'
+type Overlay = 'connection' | 'create' | 'directory' | 'reader'
 
 const filters: AudienceFilter[] = ['todas', 'infantil', 'grandes']
 const introStorageKey = 'luxpine_intro_dismissed_v1'
-
-function audienceOf(story: Summary): Audience {
-  // Keep the same default for legacy stories on every device.
-  return story.audience === 'adults' ? 'grandes' : 'infantil'
-}
+const emptyCatalog: Summary[] = []
 
 function setStoryLink(id: string | null) {
   const url = new URL(window.location.href)
@@ -33,6 +32,7 @@ export function App() {
   const [language, setLanguage] = useState(initialLanguage)
   const [introVisible, setIntroVisible] = useState(() => !stored(introStorageKey, false))
   const introHelp = useRef<HTMLButtonElement>(null)
+  const directoryTrigger = useRef<HTMLButtonElement | null>(null)
   const t = copy[language]
   const [base, setBase] = useState(initialApi)
   const [retry, setRetry] = useState({ background: false })
@@ -147,7 +147,7 @@ export function App() {
     window.clearTimeout(closeTimer.current)
   }, [])
 
-  const all = status === 'live' ? apiStories : []
+  const all = status === 'live' ? apiStories : emptyCatalog
   const filtered = filter === 'todas' ? all : all.filter((story) => audienceOf(story) === filter)
   const pageCount = Math.max(1, Math.ceil(filtered.length / ornamentsPerPage))
   const currentPage = Math.min(page, pageCount - 1)
@@ -181,11 +181,11 @@ export function App() {
     return request
   }
 
-  async function openStory(summary: Summary, point: OrbFocus) {
+  async function openStory(summary: Summary, point: OrbFocus, trigger?: HTMLElement | null) {
     readerRequest.current?.abort()
     const controller = new AbortController()
     readerRequest.current = controller
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    opener.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
     setNotice('')
     setFocus(point)
     setOverlay('reader')
@@ -238,6 +238,16 @@ export function App() {
   function showOverlay(value: Overlay) {
     readerRequest.current?.abort()
     setOverlay(value)
+  }
+
+  function openDirectoryStory(story: Summary) {
+    const index = filtered.indexOf(story)
+    const slot = index >= 0 ? index : all.indexOf(story)
+    const destination = Math.floor(slot / ornamentsPerPage)
+    if (index < 0) setFilter('todas')
+    setPage(destination)
+    const ornament = document.getElementById('ornament-' + story.id)
+    void openStory(story, focusSphere(ornament, ornamentColor(slot)), directoryTrigger.current)
   }
 
   function selectFilter(value: AudienceFilter) {
@@ -316,7 +326,9 @@ export function App() {
               onClick={() => setIntro(!introVisible)}>?</button>
           </div>
           <aside id="luxpine-intro" className="intro-card" aria-label={t.introHelp} hidden={!introVisible}>
-            <p>{t.introIdea}</p>
+            <p>{t.introIdea} <a className="asi-one-link" href={asiOneUrl} target="_blank" rel="noopener noreferrer">
+              {t.introAgent} <span aria-hidden="true">↗</span>
+            </a>.</p>
             <p>{t.introOrnament}</p>
             <button type="button" className="intro-close" aria-label={t.introDismiss} onClick={() => {
               setIntro(false)
@@ -329,6 +341,10 @@ export function App() {
       <main aria-label={t.main}>
         <WinterScene stories={visible} focus={focus} zoomed={overlay === 'reader' && !closing}
           filter={filter} selectedStoryId={overlay === 'reader' ? reader?.story.id : undefined}
+          directoryOpen={overlay === 'directory'} onDirectory={(button) => {
+            directoryTrigger.current = button
+            showOverlay('directory')
+          }}
           onPrepare={(id) => { void prepareStory(id).catch(() => {}) }} onSelect={(story, point) => void openStory(story, point)}
           page={currentPage} pageCount={pageCount} onPage={setPage}>
           {status === 'checking' && (
@@ -361,6 +377,8 @@ export function App() {
       <MusicToggle />
       {overlay === 'connection' && <ConnectionDialog base={base} onSave={connect} onClose={() => setOverlay(null)} />}
       {overlay === 'create' && <CreateDialog onCreate={addStory} onClose={() => setOverlay(null)} />}
+      {overlay === 'directory' && <StoryDirectory base={base} stories={all} treeStories={filtered} status={status}
+        onClose={() => setOverlay(null)} onSelect={openDirectoryStory} onLanguageChange={changeLanguage} />}
       {overlay === 'reader' && focus && <StoryDialog reader={reader} base={base} focus={focus} closing={closing}
         onClose={closeReader} onLanguageChange={changeLanguage} onTranslated={rememberTranslation} />}
     </div>
