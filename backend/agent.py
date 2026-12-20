@@ -1,10 +1,12 @@
 import asyncio, hmac, json, os, urllib.request
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from textwrap import shorten
 from threading import Thread
 from time import monotonic
+from typing import Literal
 from unicodedata import combining, normalize
 from urllib.error import URLError
 from uuid import UUID, uuid4
@@ -23,6 +25,7 @@ from uagents_core.contrib.protocols.chat import (
 )
 from uagents_core.contrib.protocols.chat.cards import CustomCardPayload, create_card_content, extract_card_response
 from uagents_core.registration import AgentverseConnectRequest, RegistrationRequest
+from uagents_core.types import DeliveryStatus
 
 from .app.config import ENV_FILE
 from .app.schemas import StoryAudience, StoryCreate, StoryLanguage, StorySuggestionRequest, StoryTone
@@ -31,6 +34,7 @@ LOCAL_API_URL = "http://127.0.0.1:8000"
 PUBLIC_TREE_URL = "https://luxpine.vercel.app"
 AGENT_PORT = 8001
 PENDING_SECONDS = 600
+LEADING_MENTIONS = re.compile(r"^(?:@[\w-]+(?:\.[\w-]+)*(?=$|[\s,:;.!?¡¿…])[\s,:;]*)+")
 LANGUAGE_REQUEST = re.compile(r"\b(?:in\s+(english|spanish)|en\s+(ingl[eé]s|espa[ñn]ol))\b", re.IGNORECASE)
 SPANISH_WORDS = set(
     "el la los las un una unos unas y o en con sin sobre de del para por que escribe escribí escribi "
@@ -82,7 +86,7 @@ TITLE_HINT = re.compile(r"^[ \t]*(?:t[ií]tulo|title)[ \t]*:[ \t]*(\S[^\r\n]*)",
 AUDIENCE_REPLIES: dict[str, StoryAudience | None] = {
     **AUDIENCE_TERMS, "1": "kids", "2": "adults", "3": None,
     "me da igual": None, "cualquiera": None, "omitir": None, "skip": None, "any": None,
-    "doesn't matter": None, "doesn't matter (skip)": None, "me da igual (omitir)": None,
+    "doesn't matter": None, "doesn't matter skip": None, "me da igual omitir": None,
 }
 CANCEL_REPLIES = {"cancelar", "cancel"}
 INVALID_REPLIES = {"si", "no", "ok", "yes", "maybe", "quizas", "no se", "i don't know"}
@@ -109,7 +113,7 @@ CANCELLED = {
 CAPABILITY_QUESTIONS = {
     "es": {
         "que puedes hacer", "que podes hacer", "para que sirves", "para que servis",
-        "quien eres", "quien sos", "como funciona", "ayuda", "hola",
+        "quien eres", "quien sos", "como funciona", "que hace luxpine", "ayuda", "hola",
     },
     "en": {
         "tell me what you were created to do", "what were you created to do", "what can you do",
@@ -121,12 +125,12 @@ PROMPT_QUESTIONS = {
         "solo escribo la idea y ya", "como solo escribo la idea y ya", "como solo escribo la idea",
         "solo escribo la idea", "solo pongo la idea", "hace falta poner titulo", "necesito poner titulo",
         "tengo que poner publico", "es obligatorio el publico", "tengo que poner tematica",
-        "como te lo escribo", "que tengo que poner",
+        "como te lo escribo", "que tengo que poner", "como te uso", "y ahora que escribo",
     },
     "en": {
         "just write the idea", "do i just write the idea", "is that all", "do i need a title",
         "do i need a title or audience", "is audience required", "do i need to specify audience",
-        "do i need a theme", "how should i write it", "what do i need to include",
+        "do i need a theme", "how should i write it", "what do i need to include", "how do i use you",
     },
 }
 CAPABILITY_HELP = {
@@ -166,9 +170,10 @@ PROMPT_HELP = {
     ),
 }
 GUIDANCE_PENDING = {
-    "es": "Tu idea anterior sigue pendiente. ",
-    "en": "Your previous idea is still waiting. ",
+    "es": "Tu idea «{excerpt}» sigue pendiente. ",
+    "en": "Your idea “{excerpt}” is still waiting. ",
 }
+GuidanceIntent = Literal["what_can_you_do", "how_to_prompt"]
 
 
 @dataclass(frozen=True)
@@ -177,6 +182,8 @@ class PendingStory:
     language: StoryLanguage
     card_id: UUID
     expires_at: float
+    prompt_sent: bool = False
+    reminded_intents: set[GuidanceIntent] = field(default_factory=set)
 
 
 pending_stories: dict[str, PendingStory] = {}
@@ -230,6 +237,10 @@ def detect_language(idea: str) -> StoryLanguage:
 def normalized_words(text: str) -> str:
     unaccented = "".join(character for character in normalize("NFKD", text.casefold()) if not combining(character))
     return " ".join(unaccented.replace("’", "'").split())
+
+
+def intent_text(text: str) -> str:
+    return " ".join(re.findall(r"[^\W_]+(?:'[^\W_]+)*", normalized_words(text)))
 
 
 def detect_story_preferences(idea: str) -> tuple[StoryAudience | None, StoryTone | None]:
@@ -287,21 +298,48 @@ def localized_notice(messages: dict[str, str], language: StoryLanguage | None) -
     return messages[language] if language else "\n\n".join(messages.values())
 
 
-def guidance_reply(idea: str, pending: PendingStory | None) -> str | None:
+def guidance_intent(phrase: str) -> tuple[GuidanceIntent, StoryLanguage] | None:
     # Match the whole request so dialogue quoted inside a story idea stays part of the idea.
-    phrase = " ".join(re.findall(r"[^\W_]+", normalized_words(idea)))
     phrase = re.sub(r"^(?:hola|hi|hello|please|por favor) | (?:please|por favor)$", "", phrase)
-    for language in ("es", "en"):
-        if phrase in CAPABILITY_QUESTIONS[language]:
-            reply = CAPABILITY_HELP[language]
-        elif phrase in PROMPT_QUESTIONS[language]:
-            reply = PROMPT_HELP[language]
-        else:
-            continue
-        if pending:
-            reply += "\n\n" + GUIDANCE_PENDING[language] + PENDING_HELP[language]
-        return reply
+    spanish = re.sub(r"^(?:tu|vos) | (?:tu|vos)$", "", phrase)
+    english = re.sub(r"\b(?:actually|really) ", "", phrase)
+    for variant, language in ((spanish, "es"), (english, "en")):
+        if variant in CAPABILITY_QUESTIONS[language]:
+            return "what_can_you_do", language
+        if variant in PROMPT_QUESTIONS[language]:
+            return "how_to_prompt", language
     return None
+
+
+def is_unusable_idea(phrase: str) -> bool:
+    return (
+        not any(character.isalpha() for character in phrase)
+        or phrase in INVALID_REPLIES
+        or re.fullmatch(r"(?:opcion|option)\s*\d+", phrase) is not None
+    )
+
+
+def valid_pending(pending: PendingStory) -> bool:
+    idea = LEADING_MENTIONS.sub("", pending.idea.strip())
+    phrase = intent_text(idea)
+    return (
+        pending.prompt_sent
+        and len(idea) <= 1200
+        and not is_unusable_idea(phrase)
+        and phrase not in AUDIENCE_REPLIES
+        and phrase not in CANCEL_REPLIES
+        and guidance_intent(phrase) is None
+        and detect_story_preferences(idea)[0] is None
+    )
+
+
+def guidance_reply(intent: GuidanceIntent, language: StoryLanguage, pending: PendingStory | None) -> str:
+    reply = CAPABILITY_HELP[language] if intent == "what_can_you_do" else PROMPT_HELP[language]
+    if pending and intent not in pending.reminded_intents:
+        excerpt = shorten(pending.idea, width=90, placeholder="…")
+        reply += "\n\n" + GUIDANCE_PENDING[language].format(excerpt=excerpt) + PENDING_HELP[language]
+        pending.reminded_intents.add(intent)
+    return reply
 
 
 def audience_prompt(pending: PendingStory) -> list[AgentContent]:
@@ -340,17 +378,20 @@ def card_selection(msg: ChatMessage, text: str) -> tuple[object, object] | None:
     return None
 
 
-async def chat_reply(sender: str, msg: ChatMessage) -> list[AgentContent]:
+async def chat_reply(ctx: Context, sender: str, msg: ChatMessage) -> list[AgentContent] | None:
     text = " ".join(block.text for block in msg.content if isinstance(block, TextContent)).strip()
-    idea = re.sub(r"^(?:@\S+\s*)+", "", text).strip()
+    idea = LEADING_MENTIONS.sub("", text).strip()
     now = monotonic()
     previous = pending_stories.get(sender)
     for key, pending in list(pending_stories.items()):
         if pending.expires_at <= now:
             del pending_stories[key]
     pending = pending_stories.get(sender)
+    if pending and not valid_pending(pending):
+        del pending_stories[sender]
+        pending = None
     language = previous.language if previous else None
-    choice = normalized_words(idea).strip(" .,!¡?¿:;…")
+    choice = intent_text(idea)
     if selection := card_selection(msg, idea):
         selected, card_id = selection
         if not pending or card_id != str(pending.card_id):
@@ -367,9 +408,7 @@ async def chat_reply(sender: str, msg: ChatMessage) -> list[AgentContent]:
             return [TextContent(localized_notice(IDEA_HELP, language)), EndSessionContent()]
         idea, audience = pending.idea, AUDIENCE_REPLIES[choice]
         del pending_stories[sender]
-    elif selection or not any(character.isalpha() for character in idea) or choice in INVALID_REPLIES or re.fullmatch(
-        r"(?:opcion|option)\s*\d+", choice,
-    ):
+    elif selection or is_unusable_idea(choice):
         if pending:
             return [TextContent(PENDING_HELP[pending.language])]
         return [TextContent(localized_notice(IDEA_HELP, language)), EndSessionContent()]
@@ -378,15 +417,17 @@ async def chat_reply(sender: str, msg: ChatMessage) -> list[AgentContent]:
         if pending:
             return [TextContent(reply + "\n\n" + PENDING_HELP[pending.language])]
         return [TextContent(reply), EndSessionContent()]
-    elif help_reply := guidance_reply(idea, pending):
-        return [TextContent(help_reply)]
+    elif guidance := guidance_intent(choice):
+        return [TextContent(guidance_reply(*guidance, pending))]
     else:
         audience, _ = detect_story_preferences(idea)
-        if audience is None:
-            pending = PendingStory(idea, detect_language(idea), uuid4(), now + PENDING_SECONDS)
-            pending_stories[sender] = pending
-            return audience_prompt(pending)
         pending_stories.pop(sender, None)
+        if audience is None:
+            candidate = PendingStory(idea, detect_language(idea), uuid4(), expires_at=0)
+            status = await ctx.send(sender, ChatMessage(content=audience_prompt(candidate)))
+            if status.status in (DeliveryStatus.SENT, DeliveryStatus.DELIVERED):
+                pending_stories[sender] = replace(candidate, expires_at=monotonic() + PENDING_SECONDS, prompt_sent=True)
+            return None
 
     try:
         reply = await asyncio.to_thread(write_chat_story, idea, audience)
@@ -400,7 +441,8 @@ async def handle_message(ctx: Context, sender: str, msg: ChatMessage) -> None:
     track_shipmas_user(sender)
     await ctx.send(sender, ChatAcknowledgement(acknowledged_msg_id=msg.msg_id))
 
-    await ctx.send(sender, ChatMessage(content=await chat_reply(sender, msg)))
+    if (reply := await chat_reply(ctx, sender, msg)) is not None:
+        await ctx.send(sender, ChatMessage(content=reply))
 
 
 @chat.on_message(ChatAcknowledgement)

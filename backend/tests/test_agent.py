@@ -8,6 +8,7 @@ from uuid import UUID
 
 from uagents_core.contrib.protocols.chat import MetadataContent
 from uagents_core.contrib.protocols.chat.cards import create_card_response_content, extract_card
+from uagents_core.types import DeliveryStatus
 
 from backend import agent
 from backend.app.schemas import StoryCreate, StoryDetail, StorySuggestion, StorySuggestionRequest
@@ -55,8 +56,8 @@ class ChatTests(IsolatedAsyncioTestCase):
         state.start()
         self.addCleanup(state.stop)
 
-    async def turn(self, text=None, *, sender="test-sender", content=None):
-        ctx = SimpleNamespace(send=AsyncMock())
+    async def turn(self, text=None, *, sender="test-sender", content=None, delivery=DeliveryStatus.DELIVERED):
+        ctx = SimpleNamespace(send=AsyncMock(return_value=SimpleNamespace(status=delivery)))
         if content is None:
             content = [] if text is None else [agent.TextContent(text=text)]
         incoming = agent.ChatMessage(content=content)
@@ -194,7 +195,10 @@ class ChatTests(IsolatedAsyncioTestCase):
 
     async def test_empty_or_punctuation_never_calls_api(self):
         with patch.object(agent, "post_to_api") as api:
-            for text in (None, "", " \n\t ", "?!… 🎄", "@luxpine-agent @agent1qabc", "123"):
+            for text in (
+                None, "", " \n\t ", "?!… 🎄", "@luxpine-agent", "@luxpine-agent: ,?!…",
+                "@luxpine-agent, @agent1qabc: ", "123",
+            ):
                 with self.subTest(text=text):
                     reply = await self.turn(text)
                     self.assertIn("Ejemplo:", reply.text())
@@ -220,6 +224,43 @@ class ChatTests(IsolatedAsyncioTestCase):
                 api.assert_not_called()
                 generate.assert_not_called()
         self.assertFalse(agent.pending_stories)
+
+    async def test_help_variations_do_not_open_the_audience_picker(self):
+        cases = {
+            "@luxpine-agent que puedes hacer tu?": "Soy LuxPine",
+            "@luxpine-agent what can you do?": "I'm LuxPine",
+            "@luxpine-agent:  ¡Qué podés hacer, vos?!": "Soy LuxPine",
+            "@otro.bot, @luxpine-agent: tú qué puedes hacer": "Soy LuxPine",
+            "para qué sirves tú": "Soy LuxPine",
+            "qué hace LuxPine": "Soy LuxPine",
+            "what can you actually do": "I'm LuxPine",
+            "tell me what you were created to do": "I'm LuxPine",
+            "@luxpine-agent: who are you?": "I'm LuxPine",
+            "cómo te uso": "Con escribir la idea alcanza",
+            "como solo escribo la idea y ya": "Con escribir la idea alcanza",
+            "y ahora qué escribo": "Con escribir la idea alcanza",
+            "how do i use you": "Just sharing your idea is enough",
+        }
+        with patch.object(agent, "post_to_api") as api, patch.object(agent, "write_chat_story") as generate:
+            for idea, marker in cases.items():
+                with self.subTest(idea=idea):
+                    reply = await self.turn(idea)
+                    self.assertIn(marker, reply.text())
+                    self.assertEqual(len(reply.content), 1)
+                    self.assertNotIn("1)", reply.text())
+                    self.assertFalse(agent.pending_stories)
+            api.assert_not_called()
+            generate.assert_not_called()
+
+    async def test_repeated_help_without_a_story_has_no_reminder(self):
+        with patch.object(agent, "post_to_api") as api:
+            for question in ("qué puedes hacer", "qué puedes hacer"):
+                reply = await self.turn(question)
+                self.assertIn("Soy LuxPine", reply.text())
+                self.assertNotIn("pendiente", reply.text())
+                self.assertNotIn("Elegí 1, 2 o 3", reply.text())
+                self.assertFalse(agent.pending_stories)
+            api.assert_not_called()
 
     async def test_prompt_guidance_matches_current_optional_audience_flow(self):
         for example, expected in (
@@ -256,18 +297,59 @@ class ChatTests(IsolatedAsyncioTestCase):
         with patch.object(agent, "write_chat_story", return_value="story") as generate:
             await self.turn(idea)
             pending = agent.pending_stories["test-sender"]
+            self.assertTrue(pending.prompt_sent)
             for question, reminder in (
-                ("¿Qué podés hacer?", "Tu idea anterior sigue pendiente. Elegí 1, 2 o 3"),
-                ("Do I need a theme?", "Your previous idea is still waiting. Choose 1, 2 or 3"),
+                ("¿Qué podés hacer?", f"Tu idea «{idea}» sigue pendiente. Elegí 1, 2 o 3"),
+                ("Do I need a theme?", f"Your idea “{idea}” is still waiting. Choose 1, 2 or 3"),
             ):
                 reply = await self.turn(question)
                 self.assertIn(reminder, reply.text())
-                self.assertNotIsInstance(reply.content[-1], agent.EndSessionContent)
+                self.assertEqual(len(reply.content), 1)
+                self.assertIs(agent.pending_stories["test-sender"], pending)
+                repeated = await self.turn(question)
+                self.assertNotIn(idea, repeated.text())
                 self.assertIs(agent.pending_stories["test-sender"], pending)
             generate.assert_not_called()
             await self.turn(content=[create_card_response_content(
                 card_id=pending.card_id, selection={"audience_choice": "2"},
             )])
+            generate.assert_called_once_with(idea, "adults")
+            self.assertFalse(agent.pending_stories)
+
+    async def test_failed_delivery_does_not_register_a_pending_story(self):
+        idea = "Creá un cuento sobre un farol."
+        with patch.object(agent, "post_to_api") as api:
+            reply = await self.turn(idea, delivery=DeliveryStatus.FAILED)
+            self.assertIsNotNone(extract_card(reply.content[-1]))
+            self.assertFalse(agent.pending_stories)
+            self.assertNotIn("sigue pendiente", (await self.turn("qué puedes hacer")).text())
+            self.assertIn("Mandame una idea", (await self.turn("@luxpine-agent: (2)!")).text())
+            api.assert_not_called()
+
+    async def test_invalid_or_expired_pending_entries_are_discarded(self):
+        with patch.object(agent, "monotonic", return_value=100), patch.object(agent, "post_to_api") as api:
+            for idea, sent, expires_at in (
+                ("@luxpine-agent: qué puedes hacer tú?", True, 160),
+                ("@luxpine-agent: ?!", True, 160),
+                ("Write a story about a bear.", False, 160),
+                ("Write a story about a bear.", True, 100),
+            ):
+                with self.subTest(idea=idea, sent=sent, expires_at=expires_at):
+                    pending = agent.PendingStory(idea, "en", STORY_ID, expires_at, prompt_sent=sent)
+                    agent.pending_stories["test-sender"] = pending
+                    self.assertNotIn("waiting", (await self.turn("what can you do")).text().split("\n\n")[-1])
+                    self.assertFalse(agent.pending_stories)
+                    agent.pending_stories["test-sender"] = pending
+                    self.assertIn("Send me a story idea", (await self.turn("3")).text())
+                    self.assertFalse(agent.pending_stories)
+            api.assert_not_called()
+
+    async def test_public_menu_records_sent_status_and_normalizes_choices(self):
+        idea = "Creá un cuento sobre un farol."
+        with patch.object(agent, "write_chat_story", return_value="story") as generate:
+            await self.turn(idea, delivery=DeliveryStatus.SENT)
+            self.assertTrue(agent.pending_stories["test-sender"].prompt_sent)
+            await self.turn("@luxpine-agent, (2)!")
             generate.assert_called_once_with(idea, "adults")
             self.assertFalse(agent.pending_stories)
 
