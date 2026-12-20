@@ -6,6 +6,9 @@ from unittest.mock import AsyncMock, patch
 from urllib.error import URLError
 from uuid import UUID
 
+from uagents_core.contrib.protocols.chat import MetadataContent
+from uagents_core.contrib.protocols.chat.cards import create_card_response_content, extract_card
+
 from backend import agent
 from backend.app.schemas import StoryCreate, StoryDetail, StorySuggestion, StorySuggestionRequest
 
@@ -33,17 +36,40 @@ class LanguageTests(TestCase):
         for idea, expected in {
             "Para adultos, con humor": ("adults", "funny"),
             "Una historia CÓMICA para niños": ("kids", "funny"),
+            "Una historia para chicos": ("kids", None),
+            "Público: niños. Una historia de adultos aprendiendo a patinar": ("kids", None),
+            "Una historia para grandes sobre chicos que patinan": ("adults", None),
+            "Dos niños encuentran un farol": (None, None),
             "Melancólica, for adults": ("adults", "nostalgic"),
             "Make it magical for kids": ("kids", "magical"),
-            "Una historia nostálgica": ("kids", "nostalgic"),
-            "Una historia sin indicaciones": ("kids", None),
+            "Una historia nostálgica": (None, "nostalgic"),
+            "Una historia sin indicaciones": (None, None),
         }.items():
             with self.subTest(idea=idea):
                 self.assertEqual(agent.detect_story_preferences(idea), expected)
 
 
 class ChatTests(IsolatedAsyncioTestCase):
-    async def check_chat(self, text, idea, language, title, heading, narratives, *, audience="kids", tone=None, theme=None):
+    def setUp(self):
+        state = patch.object(agent, "pending_stories", {})
+        state.start()
+        self.addCleanup(state.stop)
+
+    async def turn(self, text=None, *, sender="test-sender", content=None):
+        ctx = SimpleNamespace(send=AsyncMock())
+        if content is None:
+            content = [] if text is None else [agent.TextContent(text=text)]
+        incoming = agent.ChatMessage(content=content)
+        with patch.object(agent, "track_shipmas_user") as track:
+            await agent.handle_message(ctx, sender, incoming)
+            track.assert_called_once_with(sender)
+        ack, reply = [call.args[1] for call in ctx.send.await_args_list]
+        self.assertIsInstance(ack, agent.ChatAcknowledgement)
+        self.assertEqual(ack.acknowledged_msg_id, incoming.msg_id)
+        return reply
+
+    async def check_chat(self, text, idea, language, title, heading, narratives, *,
+                         audience="kids", tone=None, theme=None, choice=None, skip=False):
         draft = StorySuggestion(
             title=title,
             ornament_color="#A14536",
@@ -64,7 +90,9 @@ class ChatTests(IsolatedAsyncioTestCase):
             if request.full_url.endswith("/suggest"):
                 validated = StorySuggestionRequest.model_validate(payload)
                 self.assertEqual((validated.idea, validated.language, validated.mode), (idea, language, "complete"))
-                self.assertEqual((validated.audience, validated.tone), (audience, tone))
+                self.assertEqual((validated.audience, validated.tone), (None if skip else audience, tone))
+                if skip:
+                    self.assertNotIn("audience", payload)
                 self.assertEqual(validated.theme_hint, theme)
                 response = draft
             else:
@@ -85,22 +113,22 @@ class ChatTests(IsolatedAsyncioTestCase):
                 })
             return io.BytesIO(response.model_dump_json().encode("utf-8"))
 
-        ctx = SimpleNamespace(send=AsyncMock())
-        message = agent.ChatMessage(content=[agent.TextContent(type="text", text=text)])
         with (
             patch.object(agent, "os", SimpleNamespace(getenv={}.get)),
-            patch.object(agent, "track_shipmas_user") as track,
             patch.object(agent.urllib.request, "urlopen", side_effect=api_response),
         ):
-            await agent.handle_message(ctx, "test-sender", message)
-            track.assert_called_once_with("test-sender")
+            message = await self.turn(text)
+            if choice is not None:
+                self.assertEqual(calls, [])
+                self.assertTrue(all(f"{n})" in message.text() for n in (1, 2, 3)))
+                self.assertIsInstance(message.content[-1], MetadataContent)
+                message = await self.turn(choice)
+        self.assertNotIn("test-sender", agent.pending_stories)
 
         self.assertEqual(calls, [
             agent.LOCAL_API_URL + "/api/v1/stories/suggest",
             agent.LOCAL_API_URL + "/api/v1/stories",
         ])
-        ack, message = [call.args[1] for call in ctx.send.await_args_list]
-        self.assertIsInstance(ack, agent.ChatAcknowledgement)
         self.assertIsInstance(message.content[-1], agent.EndSessionContent)
         expected_scenes = [f"{heading} {index}\n\n{scene}" for index, scene in enumerate(narratives, 1)]
         self.assertEqual(message.content[0].text, "\n\n".join([
@@ -108,7 +136,7 @@ class ChatTests(IsolatedAsyncioTestCase):
         ]))
 
     async def test_english_story_and_initial_mentions(self):
-        idea = "Write a story about snow and a fox meeting @Luz."
+        idea = "Write a story for kids about snow and a fox meeting @Luz."
         await self.check_chat(
             "  @luxpine-agent @agent1qabc " + idea,
             idea, "en", "The Fox in the Snow", "Scene",
@@ -116,7 +144,7 @@ class ChatTests(IsolatedAsyncioTestCase):
         )
 
     async def test_spanish_story(self):
-        idea = "Escribí un cuento sobre un zorro en la nieve."
+        idea = "Escribí un cuento para chicos sobre un zorro en la nieve."
         await self.check_chat(
             idea, idea, "es", "El zorro en la nieve", "Escena",
             ["El zorro salió. La nieve cubría el sendero.", "Encontró un farol.", "Volvió a casa."],
@@ -157,11 +185,128 @@ class ChatTests(IsolatedAsyncioTestCase):
                 self.assertEqual(agent.explicit_theme(idea), theme)
 
     async def test_api_error_keeps_existing_reply(self):
-        ctx = SimpleNamespace(send=AsyncMock())
-        message = agent.ChatMessage(content=[agent.TextContent(type="text", text="Write a Christmas story.")])
-
-        with patch.object(agent, "track_shipmas_user"), patch.object(agent, "post_to_api", side_effect=URLError("offline")):
-            await agent.handle_message(ctx, "test-sender", message)
-
-        self.assertEqual(ctx.send.await_args.args[1].content[0].text,
+        with patch.object(agent, "post_to_api", side_effect=URLError("offline")):
+            reply = await self.turn("Write a Christmas story for kids.")
+        self.assertEqual(reply.text(),
                          "No pude guardar el cuento en el árbol. Volvé a intentar en un momento.")
+
+    async def test_empty_or_punctuation_never_calls_api(self):
+        with patch.object(agent, "post_to_api") as api:
+            for text in (None, "", " \n\t ", "?!… 🎄", "@luxpine-agent @agent1qabc", "123"):
+                with self.subTest(text=text):
+                    reply = await self.turn(text)
+                    self.assertIn("Ejemplo:", reply.text())
+                    self.assertIn("Example:", reply.text())
+            self.assertEqual(agent.pending_stories, {})
+            api.assert_not_called()
+
+    async def test_unspecified_audience_has_localized_text_and_real_buttons(self):
+        with patch.object(agent, "post_to_api") as api:
+            for sender, idea, labels in (
+                ("es", "Escribí una historia de un farol.", ("Infantil", "Para grandes", "Me da igual (omitir)")),
+                ("en", "Write a story about a lantern.", ("Kids", "Adults", "Doesn't matter (skip)")),
+            ):
+                with self.subTest(sender=sender):
+                    reply = await self.turn(idea, sender=sender)
+                    for number, label in enumerate(labels, 1):
+                        self.assertIn(f"{number}) {label}", reply.text())
+                    card = extract_card(reply.content[-1])
+                    self.assertEqual(card.card_id, agent.pending_stories[sender].card_id)
+                    self.assertEqual(tuple(button.label for button in card.payload.root.children), labels)
+                    self.assertNotIsInstance(reply.content[-1], agent.EndSessionContent)
+            api.assert_not_called()
+
+    async def test_numbered_choices_and_skip_reach_generation_and_save(self):
+        idea = "Escribí una historia sobre un pueblo. Temática: aventura."
+        for choice, audience, skip in (
+            ("1", "kids", False), ("2", "adults", False), ("3", "kids", True), ("omitir", "kids", True),
+        ):
+            with self.subTest(choice=choice):
+                await self.check_chat(
+                    idea, idea, "es", "El farol", "Escena",
+                    ["El farol se apagó.", "Llegó una vecina.", "Volvió la luz."],
+                    audience=audience, tone="adventure", theme="Aventura", choice=choice, skip=skip,
+                )
+
+    async def test_text_aliases_keep_original_idea_and_clear_pending(self):
+        idea = "Write a story about a fox."
+        with patch.object(agent, "write_chat_story", return_value="story") as generate:
+            for choice, audience in {
+                "infantil": "kids", "chicos": "kids", "kids": "kids", "para grandes": "adults",
+                "adultos": "adults", "adults": "adults", "me da igual": None, "cualquiera": None,
+                "skip": None, "any": None,
+            }.items():
+                with self.subTest(choice=choice):
+                    await self.turn(idea)
+                    await self.turn(choice)
+                    generate.assert_called_with(idea, audience)
+                    self.assertFalse(agent.pending_stories)
+
+    async def test_new_idea_replaces_pending_and_cancel_clears_it(self):
+        original = "Inventá una historia sobre una linterna."
+        replacement = "Write a story about a fox."
+        with patch.object(agent, "write_chat_story", return_value="story") as generate:
+            await self.turn(original)
+            await self.turn(replacement)
+            await self.turn("2")
+            generate.assert_called_once_with(replacement, "adults")
+            await self.turn(original)
+            reply = await self.turn("cancelar")
+            self.assertIn("Cancelé", reply.text())
+            await self.turn("1")
+            generate.assert_called_once()
+            self.assertFalse(agent.pending_stories)
+
+    async def test_explicit_new_request_bypasses_and_clears_pending(self):
+        idea = "Write a story for adults about a lantern."
+        with patch.object(agent, "write_chat_story", return_value="story") as generate:
+            await self.turn("Inventá una historia sobre un zorro.")
+            await self.turn(idea)
+            generate.assert_called_once_with(idea, "adults")
+            self.assertFalse(agent.pending_stories)
+
+    async def test_empty_invalid_and_expired_choices(self):
+        with patch.object(agent, "post_to_api") as api, patch.object(agent, "monotonic", return_value=100) as clock:
+            await self.turn("Write a story about a fox.")
+            state = agent.pending_stories["test-sender"]
+            for text in ("", "…", "4", "option 4", "maybe"):
+                with self.subTest(text=text):
+                    self.assertIn("Choose 1, 2 or 3", (await self.turn(text)).text())
+                    self.assertIs(agent.pending_stories["test-sender"], state)
+            clock.return_value += agent.PENDING_SECONDS
+            self.assertIn("Send me a story idea", (await self.turn("1")).text())
+            self.assertFalse(agent.pending_stories)
+            api.assert_not_called()
+
+    async def test_sdk_card_and_legacy_json_are_correlated_to_pending_sender_and_idea(self):
+        original = "Write a story about a fox."
+        replacement = "Inventá una historia sobre una linterna."
+        with patch.object(agent, "write_chat_story", return_value="story") as generate:
+            first = extract_card((await self.turn(original)).content[-1])
+            values = first.payload.root.children[0].action.selection
+            incoming = [create_card_response_content(card_id=first.card_id, selection=values)]
+            self.assertIn("no longer available", (await self.turn(sender="someone-else", content=incoming)).text())
+            updated = extract_card((await self.turn(replacement)).content[-1])
+            self.assertIn("ya no está disponible", (await self.turn(content=incoming)).text())
+            generate.assert_not_called()
+            self.assertIn("Elegí 1, 2 o 3", (await self.turn(content=[
+                create_card_response_content(card_id=updated.card_id, selection={"audience_choice": "4"}),
+            ])).text())
+            await self.turn(json.dumps(updated.payload.root.children[1].action.selection))
+            generate.assert_called_once_with(replacement, "adults")
+
+            current = extract_card((await self.turn(original)).content[-1])
+            await self.turn(content=[create_card_response_content(
+                card_id=current.card_id, selection=current.payload.root.children[0].action.selection,
+            )])
+            self.assertEqual(generate.call_count, 2)
+            generate.assert_called_with(original, "kids")
+            self.assertFalse(agent.pending_stories)
+
+    async def test_sdk_card_can_be_cancelled(self):
+        with patch.object(agent, "post_to_api") as api:
+            card = extract_card((await self.turn("Write a story about a fox.")).content[-1])
+            reply = await self.turn(content=[create_card_response_content(card_id=card.card_id, cancelled=True)])
+            self.assertIn("I cancelled", reply.text())
+            self.assertFalse(agent.pending_stories)
+            api.assert_not_called()
