@@ -2,7 +2,6 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Check, LoaderCircle, Plug, Sparkles, X } from 'lucide-react'
 import { apiAddress, translateStory } from './api'
-import winterVillage from './assets/winter-village.png'
 import { LanguageContext, originalLanguageLabel, useCopy } from './i18n'
 import type { Language } from './i18n'
 import { LanguageSwitch } from './LanguageSwitch'
@@ -10,10 +9,28 @@ import { prepareSceneImage, scenePanel, storyArt } from './sceneArtwork'
 import { storyLabel } from './storyLabels'
 import { displayStoryText, themesByAudience } from './stories'
 import type { Audience, Story, StoryInput, ThemePreset, Translation } from './stories'
-import { orbStyle, safeColor } from './WinterScene'
+import { orbStyle, ornamentPalette, safeColor } from './WinterScene'
 import type { OrbFocus } from './WinterScene'
 
 const audiences: Audience[] = ['infantil', 'grandes']
+const previewAmber = '#85501e'
+const previewColors: Record<ThemePreset, string> = {
+  magical: ornamentPalette.violet,
+  adventure: ornamentPalette.emerald,
+  friendship: ornamentPalette.crimson,
+  funny: ornamentPalette.brick,
+  nostalgic: previewAmber,
+  mystery: ornamentPalette.cobalt,
+}
+const customPreviewColors = Object.values(previewColors)
+
+function previewColor(themeChoice: ThemePreset | 'custom' | null, theme: string) {
+  if (themeChoice !== 'custom') return themeChoice ? previewColors[themeChoice] : previewAmber
+  if (!theme) return previewAmber
+  let hash = 0
+  for (const letter of theme.toLowerCase()) hash = (Math.imul(hash, 31) + letter.charCodeAt(0)) >>> 0
+  return customPreviewColors[hash % customPreviewColors.length]
+}
 
 function Dialog({ children, title, onClose, className = '', locked = false }: {
   children: ReactNode; title: string; onClose: () => void; className?: string; locked?: boolean
@@ -70,6 +87,7 @@ export function CreateDialog({ onCreate, onClose }: {
   onCreate: (input: StoryInput, onSave: (illustrations: boolean) => void) => Promise<void>; onClose: () => void
 }) {
   const t = useCopy()
+  const language = useContext(LanguageContext)
   const [title, setTitle] = useState('')
   const [idea, setIdea] = useState('')
   const [themeChoice, setThemeChoice] = useState<ThemePreset | 'custom' | null>(null)
@@ -83,6 +101,7 @@ export function CreateDialog({ onCreate, onClose }: {
     : themeChoice ? t.themes[themeChoice] : ''
   const invalidTheme = theme.length > 28 || theme.split(' ').length > 3
   const canSubmit = Boolean(idea.trim() && theme && !invalidTheme && !pending)
+  const previewStyle = { '--preview-color': previewColor(themeChoice, theme) } as CSSProperties
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -104,13 +123,17 @@ export function CreateDialog({ onCreate, onClose }: {
 
   return (
     <Dialog title={t.create} onClose={onClose} locked={pending} className="create-dialog">
-      <header className="create-hero">
-        <div>
+      <header className="create-hero" style={previewStyle}>
+        <div className="create-hero-copy">
           <h2>{t.create}</h2>
           <p className="dialog-intro">{t.createIntro}</p>
+          <p className="create-language">{t.storyLanguage} <strong lang={language}>{language.toUpperCase()}</strong></p>
         </div>
-        <div className="create-hero-ornament" aria-hidden="true">
-          <div className="create-hero-glass"><img src={winterVillage} alt="" width={1672} height={941} /></div>
+        <div className="create-hero-preview" aria-hidden="true">
+          <div className="create-hero-ornament" data-pending={pending}>
+            <div className="create-hero-glass" />
+          </div>
+          {title.trim() && <span className="ornament-title">{title.trim()}</span>}
         </div>
       </header>
       <form onSubmit={(event) => void submit(event)} className="dialog-form">
@@ -133,18 +156,21 @@ export function CreateDialog({ onCreate, onClose }: {
           <legend>{t.theme}</legend>
           <div className="form-choices">
             {themesByAudience[audience].map((option) => <label key={option}><input type="radio" name="theme" checked={option === themeChoice} onChange={() => setThemeChoice(option)} /><span>{t.themes[option]}</span></label>)}
+            <button className="custom-theme-toggle" type="button" aria-expanded={isCustom}
+              aria-controls="custom-story-theme" onClick={() => setThemeChoice(isCustom ? null : 'custom')}>
+              {t.customThemeChip}
+            </button>
           </div>
-          <button className="button-muted custom-theme-toggle" type="button" aria-expanded={isCustom}
-            aria-controls="custom-story-theme" onClick={() => setThemeChoice(isCustom ? null : 'custom')}>
-            {isCustom ? t.closeCustomTheme : t.customTheme}
-          </button>
         </fieldset>
         <div className="custom-theme-field" id="custom-story-theme" hidden={!isCustom}>
           {isCustom && <>
             <input aria-label={t.customTheme} placeholder={t.themePlaceholder} value={customTheme} autoFocus
               required maxLength={28} disabled={pending} aria-describedby="custom-theme-hint" aria-invalid={invalidTheme}
               onChange={(event) => setCustomTheme(event.target.value)} />
-            <small id="custom-theme-hint" className={invalidTheme ? 'form-error' : undefined}>{t.themeHint}</small>
+            <div className="custom-theme-hint">
+              <small id="custom-theme-hint" className={invalidTheme ? 'form-error' : undefined}>{t.themeHint}</small>
+              <small>{customTheme.length}/28</small>
+            </div>
           </>}
         </div>
         {error && <p className="form-error" role="alert">{t.writeError}</p>}

@@ -16,7 +16,7 @@ const branchRows = [
   [[17, 75.5], [39, 75], [61, 75.7], [83, 76.6]],
 ] as const
 
-const ornamentPalette = {
+export const ornamentPalette = {
   crimson: '#a52038',
   brick: '#983c32',
   emerald: '#147651',
