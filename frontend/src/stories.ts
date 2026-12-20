@@ -18,7 +18,6 @@ export interface Summary {
 export interface SceneDraft {
   narrative_text: string
   visual_cue: string
-  mood: string
   image_prompt?: string | null
 }
 
@@ -26,7 +25,6 @@ export interface Draft {
   title: string
   ornament_color: string
   theme: string
-  weather: string
   palette: string[]
   character: string
   scenes: SceneDraft[]
@@ -39,7 +37,7 @@ export interface Story extends Summary, Draft {
   scenes: (SceneDraft & { scene_order: number; image_url?: string | null })[]
 }
 
-export type Translation = Pick<Draft, 'title' | 'theme' | 'weather'> & { scenes: SceneDraft[] }
+export type Translation = Pick<Draft, 'title' | 'theme'> & { scenes: SceneDraft[] }
 export interface StoryInput {
   title: string
   idea: string

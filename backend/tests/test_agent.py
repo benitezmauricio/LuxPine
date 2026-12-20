@@ -47,12 +47,11 @@ class ChatTests(IsolatedAsyncioTestCase):
         draft = StorySuggestion(
             title=title,
             ornament_color="#A14536",
-            theme="aventura",
-            weather="nieve",
+            theme="Aventura sentimental con matices de sátira",
             palette=["#A14536"],
             character="zorro",
             scenes=[
-                {"narrative_text": narrative, "visual_cue": "Village", "mood": "hopeful"}
+                {"narrative_text": narrative, "visual_cue": "Village"}
                 for narrative in narratives
             ],
             generation_mode="llm",
@@ -71,6 +70,8 @@ class ChatTests(IsolatedAsyncioTestCase):
                 validated = StoryCreate.model_validate(payload)
                 self.assertEqual((validated.prompt_seed, validated.source, validated.language), (idea, "ASI_ONE", language))
                 self.assertEqual(validated.audience, audience)
+                self.assertEqual(payload["theme"], "Aventura sentimental con")
+                self.assertEqual(payload["audience"], audience)
                 response = StoryDetail.model_validate({
                     **validated.model_dump(),
                     "id": STORY_ID,

@@ -8,7 +8,7 @@ from openai import APIStatusError
 from pydantic import SecretStr
 
 from backend.app import story_engine
-from backend.app.schemas import StorySuggestionRequest
+from backend.app.schemas import StoryDetail, StorySuggestionRequest
 
 
 class StoryEngineTests(TestCase):
@@ -41,6 +41,31 @@ class StoryEngineTests(TestCase):
         self.assertIsNone(draft.scenes[0].image_prompt)
         self.assertGreater(provider.call_args.kwargs["max_tokens"], 2200)
         self.assertEqual(json.loads(provider.call_args.args[1])["idea"], self.request.idea)
+
+    def test_generated_theme_is_short(self):
+        payload = story_engine.demo_story(self.request).model_dump()
+        payload["theme"] = "  Winter   holiday mystery full of secrets… "
+        with patch.object(story_engine, "complete_json", return_value=(json.dumps(payload), "llm")):
+            draft = story_engine.suggest_story(self.request)
+        self.assertEqual(draft.theme, "Winter holiday mystery")
+
+    def test_image_regeneration_uses_story_and_scene_context(self):
+        draft = story_engine.demo_story(self.request)
+        story = StoryDetail.model_validate({
+            **draft.model_dump(), "id": "7a41f564-149e-42e0-9a62-80d73af3fbae",
+            "created_at": "2026-12-01T00:00:00Z", "author_name": None, "tree_slot": 1, "source": "WEB",
+            "scenes": [dict(scene.model_dump(), scene_order=i) for i, scene in enumerate(draft.scenes, 1)],
+        })
+        prompts = [" Lantern in the square ", "A bell in the tower", "A star above the village"]
+        with patch.object(story_engine, "complete_json", return_value=(json.dumps({"prompts": prompts}), "llm")) as provider:
+            result = story_engine.describe_story_images(story)
+        self.assertEqual(result, [prompt.strip() for prompt in prompts])
+        context = json.loads(provider.call_args.args[1])
+        self.assertEqual(context["character"], story.character)
+        self.assertEqual(context["palette"], story.palette)
+        self.assertEqual(context["scenes"], [
+            {"narrative_text": scene.narrative_text, "visual_cue": scene.visual_cue} for scene in story.scenes
+        ])
 
     def test_failure_logs_distinguish_http_json_validation_and_missing_key(self):
         bad_scenes = story_engine.demo_story(self.request).model_dump()

@@ -283,17 +283,16 @@ button.connection-button:hover { background: #263b37; border-color: #9fc8b65c; }
 .reader-sheet { z-index: 1; display: flex; flex-direction: column; width: min(100%, 780px); min-height: 0; margin-inline: auto; padding: 8px clamp(14px, 5vw, 48px) max(8px, env(safe-area-inset-bottom)); text-shadow: 0 1px 6px #071325; }
 .reader-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 5px 4px; }
 .reader-titles h2 { color: #fff9ec; font: 500 clamp(1.45rem, min(6vw, 8dvh), 4.15rem)/1.08 var(--serif); margin: 6px 0 0; letter-spacing: -.05em; overflow-wrap: anywhere; text-shadow: 0 2px 11px #091830; }
-.story-tag { font-size: .75rem; font-weight: 700; padding: 5px 9px; border-radius: 99px; background: #162a4acc; color: #ffe2aa; border: 1px solid #ffe2aa60; }
+.story-tag { display: block; width: fit-content; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .75rem; font-weight: 700; padding: 5px 9px; border-radius: 99px; background: #162a4acc; color: #ffe2aa; border: 1px solid #ffe2aa60; }
 .story-tag span { margin: 0 3px; }
 .reader-content { margin-top: clamp(8px, 2dvh, 17px); }
-.scene-heading { display: flex; justify-content: space-between; gap: 8px; color: #ffdc9f; font-size: .81rem; font-weight: 700; }
-.scene-heading span:last-child { color: #cddced; font-weight: 500; }
+.scene-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: #ffdc9f; font-size: .81rem; font-weight: 700; }
+.reader-origin { color: #cddced; font-size: .75rem; font-weight: 500; text-align: right; }
 .scene-text { margin: 6px 0 0; font: 500 clamp(1rem, min(3.7vw, 5dvh), 1.37rem)/1.45 var(--serif); overflow-wrap: anywhere; }
 .reader-nav { display: grid; grid-template-columns: 1fr auto 1fr; flex-shrink: 0; align-items: center; gap: 8px; margin-top: 8px; text-shadow: none; }
 .reader-nav > button:first-child { justify-self: start; }
 .reader-nav > button:last-child { justify-self: end; }
 .reader-translation { margin-top: 4px; flex-shrink: 0; font-size: .78rem; }
-.reader-origin { margin: 5px 0 0; color: #cddced; font-size: .75rem; }
 .reader-translation button { min-height: 28px; font-size: inherit; color: #fff6e9; text-decoration: underline; text-underline-offset: .16em; }
 .reader-translation p { margin: 2px 0; color: #ffe2aa; }
 .dialog-progress { margin: 0; text-align: center; color: var(--muted); }

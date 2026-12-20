@@ -19,7 +19,7 @@ from uagents_core.contrib.protocols.chat import (
 from uagents_core.registration import AgentverseConnectRequest, RegistrationRequest
 
 from .app.config import ENV_FILE
-from .app.schemas import StoryAudience, StoryLanguage, StoryTone
+from .app.schemas import StoryAudience, StoryCreate, StoryLanguage, StoryTone
 
 LOCAL_API_URL = "http://127.0.0.1:8000"
 PUBLIC_TREE_URL = "https://luxpine.vercel.app"
@@ -110,7 +110,10 @@ def write_chat_story(idea: str) -> str:
     if tone:
         request["tone"] = tone
     draft = post_to_api("/suggest", request)
-    story = post_to_api("", {**draft, "source": "ASI_ONE", "prompt_seed": idea, "language": language, "audience": audience})
+    payload = StoryCreate.model_validate({
+        **draft, "source": "ASI_ONE", "prompt_seed": idea, "language": language, "audience": audience,
+    })
+    story = post_to_api("", payload.model_dump(mode="json", exclude_none=True))
 
     heading = "Scene" if language == "en" else "Escena"
     scenes = "\n\n".join(

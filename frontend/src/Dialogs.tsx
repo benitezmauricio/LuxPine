@@ -237,13 +237,12 @@ function StoryReader({ story, base, audience, closing, onClose, onTranslated }: 
         <div className="reader-scroll" ref={scrollArea} tabIndex={0}>
           <div className="reader-titles">
             <span className="story-tag">{t[audience]} <span aria-hidden="true">·</span> {storyLabel(displayStoryText(reading.theme), language)}</span>
-            {original && <p className="reader-origin">{originalLanguageLabel(original, language, Boolean(translation))}</p>}
             <h2 id="story-reader-title">{displayStoryText(reading.title)}</h2>
           </div>
           <div className="reader-content" aria-live="polite">
             <div className="scene-heading">
               <span>{t.scene(index + 1, story.scenes.length)}</span>
-              <span>{storyLabel(displayStoryText(reading.weather), language)} · {storyLabel(displayStoryText(scene.mood), language)}</span>
+              {original && <span className="reader-origin">{originalLanguageLabel(original, language, Boolean(translation))}</span>}
             </div>
             <p className="scene-text">{displayStoryText(scene.narrative_text)}</p>
           </div>
