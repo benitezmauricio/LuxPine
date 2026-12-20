@@ -1,9 +1,11 @@
 const wakeupPolicy = {
   totalMs: 85_000,
-  attemptMs: 25_000,
+  attemptMs: 14_000,
   initialDelayMs: 4_000,
   maxDelayMs: 5_000,
 }
+
+export const revalidationPolicy = { ...wakeupPolicy, totalMs: 30_000, initialDelayMs: 1_000, maxAttempts: 2 }
 
 export class ApiHttpError extends Error {
   constructor(readonly status: number) {
@@ -38,11 +40,11 @@ function waitForRetry(delay: number, signal: AbortSignal): Promise<void> {
 export async function retryWhileWaking<T>(
   attempt: (timeoutMs: number) => Promise<T>,
   signal: AbortSignal,
-  policy = wakeupPolicy,
+  policy: typeof wakeupPolicy & { maxAttempts?: number } = wakeupPolicy,
 ): Promise<T> {
   const deadline = Date.now() + policy.totalMs
   let delay = policy.initialDelayMs
-  while (true) {
+  for (let attemptNumber = 1; ; attemptNumber++) {
     signal.throwIfAborted()
     const remaining = deadline - Date.now()
     if (remaining <= 0) throw new DOMException('API wake-up timed out.', 'TimeoutError')
@@ -50,7 +52,7 @@ export async function retryWhileWaking<T>(
       return await attempt(Math.min(policy.attemptMs, remaining))
     } catch (error) {
       signal.throwIfAborted()
-      if (!retryable(error) || Date.now() + delay >= deadline) throw error
+      if (!retryable(error) || attemptNumber === policy.maxAttempts || Date.now() + delay >= deadline) throw error
       await waitForRetry(delay, signal)
       delay = Math.min(policy.maxDelayMs, delay + 250)
     }

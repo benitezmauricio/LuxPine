@@ -12,7 +12,8 @@ const songs: Song[] = [
   { name: 'O Christmas Tree', bpm: 140, beatsPerBar: 3, notes: '55 60 60:.5 60:.5 62 64 64:.5 64:.5 64 62 64 65 59 62 60:2 55 60 60:.5 60:.5 62 64 64:.5 64:.5 64 62 64 65 59 62 60:2 67:1.5 67:.5 64 69 67 67 65:1.5 65:.5 62 67 65 65 64 62 64 65 59 62 60:3' },
 ]
 
-const audibleGain = 0.22
+const desktopGain = 0.22
+const touchGain = 0.5
 
 function note(context: AudioContext, destination: AudioNode, pitch: number, time: number, length: number, strength: number, type: OscillatorType) {
   const oscillator = context.createOscillator()
@@ -65,6 +66,7 @@ function synthesize(context: AudioContext, master: GainNode, song: Song, next: (
 }
 
 function createPlaylist(context: AudioContext, onTrack: (track: string | number) => void) {
+  const audibleGain = window.matchMedia('(pointer: coarse)').matches ? touchGain : desktopGain
   const master = context.createGain()
   master.gain.value = audibleGain
   master.connect(context.destination)
@@ -104,9 +106,20 @@ function createPlaylist(context: AudioContext, onTrack: (track: string | number)
     play((index + 1) % songs.length)
   }
 
+  function resumeContext() {
+    if (context.state !== 'running' && context.state !== 'closed') void context.resume().catch(() => {})
+  }
+
   return {
     play: () => play(0),
-    next,
+    next() {
+      resumeContext()
+      next()
+    },
+    resumePlayback() {
+      resumeContext()
+      if (!stopSynth && audio.paused && !audio.ended && audio.src) void audio.play().catch(() => {})
+    },
     setMuted(muted: boolean) {
       const time = context.currentTime
       master.gain.cancelScheduledValues(time)
@@ -135,10 +148,23 @@ export function MusicToggle() {
     playlist.current = null
   }, [])
 
+  useEffect(() => {
+    function resumePlayback() {
+      if (document.visibilityState === 'visible') playlist.current?.resumePlayback()
+    }
+    document.addEventListener('visibilitychange', resumePlayback)
+    window.addEventListener('pageshow', resumePlayback)
+    return () => {
+      document.removeEventListener('visibilitychange', resumePlayback)
+      window.removeEventListener('pageshow', resumePlayback)
+    }
+  }, [])
+
   async function toggle() {
     if (playlist.current) {
       const silence = !muted
       playlist.current.setMuted(silence)
+      if (!silence) playlist.current.resumePlayback()
       setMuted(silence)
       return
     }

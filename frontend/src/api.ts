@@ -1,6 +1,6 @@
 import type { Draft, Story, StoryInput, Summary, Translation } from './stories'
 import type { Language } from './i18n'
-import { ApiHttpError, retryWhileWaking } from './apiRetry'
+import { ApiHttpError, revalidationPolicy, retryWhileWaking } from './apiRetry'
 
 const API_KEY = 'luxpine:api-url'
 const LOCAL_API = 'http://localhost:8000'
@@ -46,21 +46,32 @@ export function saveApi(address: string) {
 }
 
 async function request<T>(base: string, path: string, signal: AbortSignal, body?: object, timeout = 4500): Promise<T> {
-  const response = await fetch(apiAddress(base) + '/api/v1/stories' + path, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
-    ...(body
-      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-      : { cache: 'no-store' }),
-  })
-  if (!response.ok) throw new ApiHttpError(response.status)
-  return response.json() as Promise<T>
+  signal.throwIfAborted()
+  const controller = new AbortController()
+  const cancel = () => controller.abort(signal.reason)
+  const timer = window.setTimeout(() => controller.abort(new DOMException('API request timed out.', 'TimeoutError')), timeout)
+  signal.addEventListener('abort', cancel, { once: true })
+  try {
+    const response = await fetch(apiAddress(base) + '/api/v1/stories' + path, {
+      signal: controller.signal,
+      ...(body
+        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+        : { cache: 'no-store' }),
+    })
+    if (!response.ok) throw new ApiHttpError(response.status)
+    return await response.json() as T
+  } finally {
+    window.clearTimeout(timer)
+    signal.removeEventListener('abort', cancel)
+  }
 }
 
-export async function listStories(base: string, signal: AbortSignal): Promise<Summary[]> {
+export async function listStories(base: string, signal: AbortSignal, revalidate = false): Promise<Summary[]> {
   const address = apiAddress(base)
   const result = await retryWhileWaking(
     timeout => request<Summary[]>(address, '', signal, undefined, timeout),
     signal,
+    revalidate ? revalidationPolicy : undefined,
   )
   if (!Array.isArray(result)) throw new Error('La API no devolvió una lista de cuentos.')
   return result
