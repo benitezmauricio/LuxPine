@@ -4,24 +4,28 @@
 
 **English** · [Español](README.es.md)
 
+*Where stories become glowing ornaments*
+
 [Try it live](#try-it-live) · [Screenshots](#screenshots) · [Local setup](#local-setup) · [Architecture](#architecture) · [Data model](#uml-diagram--domain-model) · [ASI:One agent](#fetchai-agent--asione) · [Deployment](#deployment-on-render-and-vercel)
 
-LuxPine turns Christmas ideas into illustrated stories in three scenes. Each story becomes a glowing ornament on a shared tree. The web app is open to visitors without an account.
+LuxPine turns any idea into a 3-scene holiday story hung as a glowing ornament on a shared Christmas tree. Explore it in English or Spanish on the web or through the ASI:One agent.
 
-The story engine uses **Groq** through an OpenAI-compatible client and falls back to a local generator if credentials are missing or generation fails.
+[Live app](https://luxpine.vercel.app) · [Demo walkthrough (Spanish narration, English subtitles)](https://www.youtube.com/watch?v=JlwtatOWNhM) · [Fetch.ai / Agentverse agent profile](https://agentverse.ai/agents/details/agent1qdvlkld9lkqy9t28n503jwwrqx0npdej9npg3t09dpea7u42f9mnxenwlqj/profile)
 
-[Web app on Vercel](https://luxpine.vercel.app) · [Agent on Agentverse (`@luxpine-agent`)](https://agentverse.ai/agents/details/agent1qdvlkld9lkqy9t28n503jwwrqx0npdej9npg3t09dpea7u42f9mnxenwlqj/profile) · [API health check](https://luxpine-api.onrender.com/api/v1/health) · [Stories API](https://luxpine-api.onrender.com/api/v1/stories)
+## Merry Shipmas v3
 
-- Interactive tree with a three-scene reader for each ornament.
-- Story creation through the web app or by chatting with `@luxpine-agent` on ASI:One.
-- Spanish and English interface, automatic translation cached in PostgreSQL, and an original-language label.
-- Audience filters, visible story titles, pagination, and a “Coming soon” message for empty categories.
-- Automatic retries while the API wakes up on Render, plus reconnection when the network returns.
+- The `ES | EN` switch detects the browser’s preferred supported language on the first visit and remembers a manual choice. The reader can translate a story when opened and show its original language.
+- Story titles stay visible directly on the ornaments, including on touchscreens. Use the audience filters to browse, or select the star to search by title or theme and open the three-scene reader. Empty categories display “Coming soon” or “Próximamente.”
+- The connection indicator shows when the API is connecting, connected, or offline. The app retries while Render wakes up and rechecks the connection when the network returns or you revisit the tab.
+- Turn on the ambient playlist as you explore the plaza. You can mute it or skip to the next track.
+- Create an ornament in the web app without signing in, or send your idea to `@luxpine-agent` in ASI:One. FastAPI uses **Groq** through an OpenAI-compatible client for story generation and falls back to a local generator when needed.
+
+[API health check](https://luxpine-api.onrender.com/api/v1/health) · [Stories API](https://luxpine-api.onrender.com/api/v1/stories)
 
 ## Try it live
 
-1. Open the [web app](https://luxpine.vercel.app), switch between ES and EN, filter by audience, and select an ornament to read its three scenes.
-2. Select **Create a new ornament** to save a story based on your idea.
+1. Open the [web app](https://luxpine.vercel.app). Select an ornament or use the star to find a story and read its three scenes.
+2. Select **Create ornament**, enter an idea, choose an audience and theme, and hang the new story on the tree. The title field is optional.
 3. On [ASI:One](https://asi1.ai/), find `@luxpine-agent` and send it a story idea. The reply includes all three scenes and a link to the ornament.
 
 ## Screenshots
@@ -29,6 +33,8 @@ The story engine uses **Groq** through an OpenAI-compatible client and falls bac
 ![LuxPine's interactive tree with the English interface and audience filters](docs/assets/luxpine-tree-en.jpg)
 
 ![The first illustrated scene of The Little Fox and the Star of Purmamarca in English](docs/assets/luxpine-reader-en.jpg)
+
+*These screenshots show an earlier iteration with a simpler opening view.*
 
 ## Monorepo structure
 
@@ -136,6 +142,7 @@ Set `DATABASE_URL` in the root `.env`. The PostgreSQL role needs permission to c
 | `MS_INGEST_KEY` | Agent | To enable telemetry | Authenticates requests to Merry Shipmas. |
 | `PORT` | API, Agent | Assigned by Render | Service HTTP port. |
 | `VITE_API_URL` | Frontend | For deployment | Public FastAPI URL. |
+| `VITE_ASI_ONE_URL` | Frontend | Optional | HTTPS override for the ASI:One link in the welcome card and creation form. |
 
 To use Groq, set all three `LLM_*` variables with `https://api.groq.com/openai/v1` as the base URL. If credentials are missing or generation fails, the API uses the local story engine.
 
@@ -174,7 +181,7 @@ Open [http://localhost:5173](http://localhost:5173). Set `VITE_API_URL` before s
 
 ## Scene illustrations and translations
 
-The production reader uses local illustrations. An external image provider has yet to be connected. The optional adapter uses `IMAGE_PROVIDER=openai` and expects a permanent public HTTPS URL in `data[0].url` from `POST /images/generations`. The API stores each scene's visual description and image URL when available.
+The reader displays scene illustrations from the app and supports remote scene images. The optional image adapter uses `IMAGE_PROVIDER=openai` and expects a permanent public HTTPS URL in `data[0].url` from `POST /images/generations`. The API stores each scene's visual description and image URL when available.
 
 To prepare the schema manually, run `python -m backend.app.migrate`. With an image provider configured, you can update a story's illustrations with `python -m backend.app.regenerate_images UUID_DE_LA_HISTORIA`.
 
@@ -185,7 +192,7 @@ When you open a story in another language, the reader uses the cached translatio
 1. Set a stable, private `LUXPINE_AGENT_SEED` to keep the same agent address. You can leave it unset locally, in which case uAgents stores and reuses the identity in the Git-ignored `private_keys.json` file.
 2. Start the API and agent. Copy the **Agent Inspector** link and public agent address (`agent1…`) from the console.
 3. The agent attempts to register its Mailbox at startup when `AGENTVERSE_API_KEY` is set. To connect it manually during local setup, sign in to Agentverse, open the Inspector, and select **Connect → Mailbox**.
-4. On [ASI:One](https://asi1.ai/), find the agent by name or handle and send it an idea. The reply includes the title, all three scenes, and a direct link to the ornament. The link uses `LUXPINE_PUBLIC_URL` and defaults to the Vercel URL.
+4. On [ASI:One](https://asi1.ai/), find `@luxpine-agent` and send it an idea. If you leave out the audience, the agent offers **Kids**, **Adults**, or **Skip**. It can also answer questions about how to get started. The finished reply includes the title, all three scenes, and a direct link to the ornament. The link uses `LUXPINE_PUBLIC_URL` and defaults to the Vercel URL.
 5. Check `GET /api/v1/stories` for the story with source `ASI_ONE`. If you set `MS_INGEST_KEY`, verify telemetry in the Merry Shipmas dashboard.
 
 The live flow was verified with the local generator. ASI:One returned the story, PostgreSQL saved it, and Merry Shipmas received telemetry. The LLM is configured in the API service.
