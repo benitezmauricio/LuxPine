@@ -12,7 +12,7 @@ LuxPine turns any idea into a 3-scene holiday story hung as a glowing ornament o
 
 [Live app](https://luxpine.vercel.app) · [Demo walkthrough (Spanish narration, English subtitles)](https://www.youtube.com/watch?v=JlwtatOWNhM) · [Fetch.ai / Agentverse agent profile](https://agentverse.ai/agents/details/agent1qdvlkld9lkqy9t28n503jwwrqx0npdej9npg3t09dpea7u42f9mnxenwlqj/profile)
 
-## Merry Shipmas v3
+## Features
 
 - The `ES | EN` switch detects the browser’s preferred supported language on the first visit and remembers a manual choice. The reader can translate a story when opened and show its original language.
 - Story titles stay visible directly on the ornaments, including on touchscreens. Use the audience filters to browse, or select the star to search by title or theme and open the three-scene reader. Empty categories display “Coming soon” or “Próximamente.”

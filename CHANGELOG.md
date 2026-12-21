@@ -4,22 +4,37 @@ Todos los cambios notables de **LuxPine** se documentan en este archivo siguiend
 
 ## [Unreleased]
 
+### Changed
+
+- El README en inglés presenta las funciones de LuxPine sin numerar la versión. Ambos README quedan libres de referencias a v3.
+
+### Planned
+
+- Incorporar a Kopin, con gorro azul, y a Kopan, con gorro rojo, a la escena nevada del pino. Su diseño y sus posibles apariciones en historias quedan por definir. ([#51](https://github.com/benitezmauricio/LuxPine/issues/51))
+- Permitir que cada autor edite sus propias historias. ([#48](https://github.com/benitezmauricio/LuxPine/issues/48))
+
+## v3 — Merry Shipmas
+
 ### Added
 
 - Documentación bilingüe con el README en inglés como página principal y la versión original en [español](README.es.md). Ambas incluyen las capturas del pino y del lector.
-- La estrella del pino abre un directorio bilingüe con búsqueda por título y temática, filtros por público y la opción de abrir una historia al azar.
-- La ayuda inicial y el formulario de creación incluyen un enlace al agente de LuxPine en ASI:One.
+- La estrella del pino abre un directorio bilingüe con búsqueda por título y temática, filtros por público y la opción de abrir una historia al azar. La ayuda inicial y el formulario de creación enlazan al agente de LuxPine en ASI:One. (#39)
 - Introducción bilingüe y ayuda que se puede cerrar y volver a abrir. (#37)
+- Video de demostración con narración en español y subtítulos en inglés. (#50)
 
 ### Changed
 
+- El pino muestra hasta 14 esferas satinadas por página, con rotación de colores. (#21)
+- El selector ES/EN detecta el idioma del navegador y recuerda la elección manual. (#44)
 - Escenas más desarrolladas, con un objetivo de 50 a 75 palabras por escena y mayor continuidad de la premisa. El generador local incluye un respaldo bilingüe para historias de pesebre. (#37)
 - Lector más liviano en pantallas táctiles, recuperación de la conexión al volver a la pestaña y mayor volumen de música en móvil. (#32, #34, #35)
+- Brillo más visible en la estrella y las esferas, y áreas táctiles más amplias en los controles móviles. (#41)
 - Portada JPEG optimizada y metadatos para compartir por WhatsApp. (#33)
 
 ### Fixed
 
 - ASI:One conserva la temática indicada por el usuario. Cuando el generador elige la temática, evita agregar calificativos navideños redundantes. (#36)
+- El agente pide el público cuando falta, valida los mensajes vacíos y responde preguntas de ayuda sin crear historias. (#40, #42, #43)
 - Comedia se distingue de Nostalgia con una esfera verde oliva en la vista previa. (#38)
 
 ## v2 — Experiencia bilingüe
