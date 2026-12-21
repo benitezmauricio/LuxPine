@@ -4,24 +4,28 @@
 
 [English](README.md) · **Español**
 
+*Donde las historias se convierten en esferas luminosas*
+
 [Probar en vivo](#probar-en-vivo) · [Capturas](#capturas) · [Arranque en local](#arranque-en-local) · [Arquitectura](#arquitectura) · [Modelo de datos](#diagrama-uml-modelo-de-dominio) · [Agente ASI:One](#agente-fetchai--asione) · [Despliegue](#despliegue-en-render-y-vercel)
 
-LuxPine convierte ideas navideñas en historias ilustradas de tres escenas. Cada relato queda guardado como una esfera luminosa en un pino compartido. La web se puede usar sin crear una cuenta.
+LuxPine transforma cualquier idea en una historia navideña de tres escenas que se cuelga como una esfera luminosa en un pino compartido. Podés usarlo en español o en inglés desde la web o a través del agente de ASI:One.
 
-El motor narrativo usa **Groq** mediante un cliente compatible con OpenAI, con respaldo local ante fallos o falta de credenciales.
+[App en vivo](https://luxpine.vercel.app) · [Video de la demo (narración en español, subtítulos en inglés)](https://www.youtube.com/watch?v=JlwtatOWNhM) · [Perfil del agente de Fetch.ai en Agentverse](https://agentverse.ai/agents/details/agent1qdvlkld9lkqy9t28n503jwwrqx0npdej9npg3t09dpea7u42f9mnxenwlqj/profile)
 
-[Web en Vercel](https://luxpine.vercel.app) · [Agente en Agentverse (`@luxpine-agent`)](https://agentverse.ai/agents/details/agent1qdvlkld9lkqy9t28n503jwwrqx0npdej9npg3t09dpea7u42f9mnxenwlqj/profile) · [API Healthcheck](https://luxpine-api.onrender.com/api/v1/health) · [API Historias](https://luxpine-api.onrender.com/api/v1/stories)
+## Funciones
 
-- Pino interactivo con un lector de tres escenas por esfera.
-- Creación desde la web o por chat con `@luxpine-agent` en ASI:One.
-- Interfaz ES/EN, traducción automática con caché en PostgreSQL y etiqueta del idioma original.
-- Filtros por público, títulos visibles, paginación y estado «Próximamente» para categorías vacías.
-- Reintentos automáticos mientras despierta la API en Render y reconexión al recuperar la red.
+- El selector `ES | EN` detecta el idioma compatible preferido del navegador en la primera visita y recuerda tu elección manual. El lector puede traducir la historia al abrirla e indica su idioma original.
+- Los títulos aparecen en las esferas, también en pantallas táctiles. Usá los filtros por público o tocá la estrella para buscar por título o temática y abrir el lector de tres escenas. Las categorías vacías muestran «Próximamente» o «Coming soon».
+- El indicador muestra si la API se está conectando, está conectada o está sin conexión. La app reintenta mientras Render arranca y vuelve a comprobar la conexión cuando recuperás la red o regresás a la pestaña.
+- Activá la música ambiente mientras recorrés la plaza. Podés silenciarla o pasar a la siguiente pista.
+- Creá una esfera desde la web sin registrarte o mandale tu idea a `@luxpine-agent` en ASI:One. FastAPI usa **Groq** mediante un cliente compatible con OpenAI y recurre al generador local cuando hace falta.
+
+[Estado de la API](https://luxpine-api.onrender.com/api/v1/health) · [API de historias](https://luxpine-api.onrender.com/api/v1/stories)
 
 ## Probar en vivo
 
-1. Abrí la [web](https://luxpine.vercel.app), alterná ES/EN, filtrá por público y elegí una esfera para recorrer sus tres escenas.
-2. Usá **Crear nueva esfera** para guardar una historia a partir de tu idea.
+1. Abrí la [web](https://luxpine.vercel.app). Elegí una esfera o usá la estrella para encontrar una historia y leer sus tres escenas.
+2. Seleccioná **Crear nueva esfera**, escribí tu idea, elegí el público y la temática, y colgá la historia en el pino. El título es opcional.
 3. En [ASI:One](https://asi1.ai/), buscá `@luxpine-agent` y mandale una idea. Su respuesta incluye las tres escenas y un enlace a la esfera.
 
 ## Capturas
@@ -29,6 +33,8 @@ El motor narrativo usa **Groq** mediante un cliente compatible con OpenAI, con r
 ![Pino interactivo de LuxPine con sus esferas, filtros y paginación](docs/assets/luxpine-tree.jpg)
 
 ![Lector de LuxPine abierto en la primera escena de una historia ilustrada](docs/assets/luxpine-reader.jpg)
+
+*Estas capturas muestran una etapa anterior con una vista inicial más sencilla.*
 
 ## Estructura del monorepo
 
@@ -138,6 +144,7 @@ Configurá `DATABASE_URL` en el `.env` de la raíz. El rol de PostgreSQL necesit
 | `MS_INGEST_KEY` | Agente | Para habilitar telemetría | Autentica la ingesta de Merry Shipmas. |
 | `PORT` | API, Agente | Lo asigna Render | Puerto HTTP del servicio. |
 | `VITE_API_URL` | Frontend | Para despliegue | URL pública de FastAPI. |
+| `VITE_ASI_ONE_URL` | Frontend | Opcional | URL HTTPS para personalizar el enlace a ASI:One en la bienvenida y el formulario de creación. |
 
 Para usar Groq, configurá las tres variables `LLM_*` con base `https://api.groq.com/openai/v1`. Si faltan credenciales o falla la generación, la API usa el motor narrativo local.
 
@@ -176,7 +183,7 @@ Abrí [http://localhost:5173](http://localhost:5173). Definí `VITE_API_URL` ant
 
 ## Ilustraciones por escena y traducciones
 
-En producción, el lector usa ilustraciones locales y la integración con un proveedor de imágenes está pendiente. El adaptador opcional se activa con `IMAGE_PROVIDER=openai` y espera una URL HTTPS pública y permanente en `data[0].url` de `POST /images/generations`. La API guarda la descripción visual y la URL disponible por escena.
+El lector muestra las ilustraciones incluidas en la app y admite imágenes remotas por escena. El adaptador opcional se activa con `IMAGE_PROVIDER=openai` y espera una URL HTTPS pública y permanente en `data[0].url` de `POST /images/generations`. La API guarda la descripción visual y la URL de cada escena cuando están disponibles.
 
 Para preparar el esquema manualmente, usá `python -m backend.app.migrate`. Con el proveedor de imágenes configurado, podés actualizar las ilustraciones de una historia con `python -m backend.app.regenerate_images UUID_DE_LA_HISTORIA`.
 
@@ -187,7 +194,7 @@ Al abrir una historia en otro idioma, el lector usa la traducción guardada o en
 1. Definí una `LUXPINE_AGENT_SEED` privada y estable para conservar la dirección del agente. En local podés dejarla vacía. En ese caso, uAgents guarda y reutiliza la identidad en `private_keys.json`, excluido de Git.
 2. Arrancá la API y el agente. Copiá de la consola el enlace del **Agent Inspector** y la dirección pública del agente (`agent1…`).
 3. El agente intenta registrar el Mailbox al arrancar si configurás `AGENTVERSE_API_KEY`. Para conectarlo manualmente en local, abrí el Inspector con tu sesión de Agentverse y seleccioná **Connect → Mailbox**.
-4. En [ASI:One](https://asi1.ai/), buscá el agente por su nombre o handle y mandale una idea. La respuesta trae el título, las tres escenas y un enlace directo a la esfera. Ese enlace usa `LUXPINE_PUBLIC_URL`, con la URL de Vercel como valor predeterminado.
+4. En [ASI:One](https://asi1.ai/), buscá `@luxpine-agent` y mandale una idea. Si no indicás el público, el agente te ofrece **Infantil**, **Para grandes** o **Me da igual (omitir)**. También responde preguntas sobre cómo empezar. La respuesta final incluye el título, las tres escenas y un enlace directo a la esfera. Ese enlace usa `LUXPINE_PUBLIC_URL`, con la URL de Vercel como valor predeterminado.
 5. Consultá `GET /api/v1/stories` para verificar la historia con origen `ASI_ONE`. Si configuraste `MS_INGEST_KEY`, verificá la recepción en el panel de Merry Shipmas.
 
 El flujo se validó en vivo con el generador local: respuesta en ASI:One, historia guardada en PostgreSQL y telemetría recibida por Merry Shipmas. La configuración del LLM se administra en el servicio de la API.
