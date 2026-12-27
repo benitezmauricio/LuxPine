@@ -6,12 +6,15 @@ Todos los cambios notables de **LuxPine** se documentan en este archivo siguiend
 
 ### Changed
 
-- El README en inglés presenta las funciones de LuxPine sin numerar la versión. Ambos README quedan libres de referencias a v3.
+- Las dos versiones del README describen las funciones actuales e incluyen el enlace a la demo. (`08bd4ba`, `ff448d0`)
+- `SPEC.md` refleja la arquitectura desplegada, los flujos web y ASI:One y el contrato actual de la API y PostgreSQL.
 
 ### Planned
 
 - Incorporar a Kopin, con gorro azul, y a Kopan, con gorro rojo, a la escena nevada del pino. Su diseño y sus posibles apariciones en historias quedan por definir. ([#51](https://github.com/benitezmauricio/LuxPine/issues/51))
 - Permitir que cada autor edite sus propias historias. ([#48](https://github.com/benitezmauricio/LuxPine/issues/48))
+- Agregar «me gusta» y un ranking al directorio de historias que se abre desde la estrella. ([#27](https://github.com/benitezmauricio/LuxPine/issues/27))
+- Elegir un proveedor y completar las ilustraciones individuales por escena. ([#16](https://github.com/benitezmauricio/LuxPine/issues/16))
 
 ## v3 — Merry Shipmas
 
@@ -30,12 +33,15 @@ Todos los cambios notables de **LuxPine** se documentan en este archivo siguiend
 - Lector más liviano en pantallas táctiles, recuperación de la conexión al volver a la pestaña y mayor volumen de música en móvil. (#32, #34, #35)
 - Brillo más visible en la estrella y las esferas, y áreas táctiles más amplias en los controles móviles. (#41)
 - Portada JPEG optimizada y metadatos para compartir por WhatsApp. (#33)
+- El esquema conserva el público de las historias, completa registros anteriores con público nulo y retira los campos de clima y estado de ánimo. Las temáticas nuevas tienen hasta tres palabras y 28 caracteres. (#23)
 
 ### Fixed
 
 - ASI:One conserva la temática indicada por el usuario. Cuando el generador elige la temática, evita agregar calificativos navideños redundantes. (#36)
 - El agente pide el público cuando falta, valida los mensajes vacíos y responde preguntas de ayuda sin crear historias. (#40, #42, #43)
 - Comedia se distingue de Nostalgia con una esfera verde oliva en la vista previa. (#38)
+- La web toma el público de la API y evita la caché del navegador al consultar historias. (#22)
+- La web conserva el título ingresado y la temática seleccionada o escrita por el usuario. (`28739c4`, #28)
 
 ## v2 — Experiencia bilingüe
 

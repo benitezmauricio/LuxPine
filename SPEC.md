@@ -1,165 +1,89 @@
 # LuxPine | Especificación de referencia para Codex
-Convertí cada cuento navideño terminado en una esfera luminosa en un árbol compartido.
-Merry Shipmas Hackathon · Online (San Salvador de Jujuy, AR) · 12/12/2026 – 20/12/2026
-Versión 1.1 | Alcance exclusivo: MVP de hackathon | Owner: @mauribntz (Solo builder)
 
-## 01. Decisiones cerradas y propósito
-Esta especificación consolida la arquitectura definitiva de **LuxPine** para trabajar de forma individual con **Codex App** (backend, agente y base de datos) y **Lovable** (frontend visual), coordinando el flujo desde **Alook**. Evita reabrir discusiones de stack (C++, Spring Boot o microservicios).
+Convertí una idea en una historia navideña de tres escenas y colgala como una esfera luminosa en un pino compartido.
 
-- **Producto:** LuxPine es una experiencia interactiva navideña para familias, niños y narradores. Un agente de IA ayuda a superar la hoja en blanco sugiriendo giros o autocompletando cuentos cortos en 3 escenas y generando su animación 2D. Cada cuento terminado enciende una nueva esfera luminosa en un árbol de Navidad digital compartido; al hacer clic en cualquier esfera se revive el cuento con su escena animada.
-- **Problema:** La fricción de inventar historias desde cero y el tiempo de pantalla pasivo dificultan crear tradiciones navideñas creativas en familia.
-- **Propuesta diferencial:** Un agente autónomo accesible tanto desde la web como desde **ASI:One (Fetch.ai)**, potenciado con generación estructurada (**Nebius Token Factory**) y herramientas **MCP sin llave (Shelled AI)**, que persiste cada historia como un adorno interactivo real en **PostgreSQL**.
-- **Regla clave del hackathon:** Publicar una `v1` funcional temprano para cumplir el gate **Feedback 2/2/1** (2 comentarios de builders + 1 actualización) antes del cierre (**20/12/2026 04:59 ART** / 19/12 23:59 PT).
+Merry Shipmas Hackathon · Online (San Salvador de Jujuy, AR) · 12–20 de diciembre de 2026
 
-## 02. Mapa de Sponsors y Premios
+## 01. Alcance de la entrega
 
-| Sponsor | ¿Aplica? | Rol en LuxPine / Motivo |
-| :--- | :---: | :--- |
-| **Fetch.ai** | **Sí (Obligatorio)** | **Reto principal.** Agente `uAgents` conectado a ASI:One + `MS_INGEST_KEY`. |
-| **Nebius** | **Sí (Power-Up)** | Motor de cuentos y JSON estructurado vía Token Factory. |
-| **Shelled AI** | **Sí (Power-Up)** | Herramientas externas vía **MCP sin llave** (`shelled.ai/merry-shipmas`). |
-| **Lovable** | **Sí (Frontend)** | Construcción rápida de la web del pino interactivo y las escenas 2D. |
-| **Alook** | **Sí (Entorno)** | Chat oficial del hackathon y puente con Codex App. |
-| **Linq** | **No** | Es otro reto principal (iMessage/SMS); no se mezcla con Fetch.ai. |
-| **Luxor** | **No** | Requiere tarjeta para créditos de sandbox y no suma al núcleo de LuxPine. |
-| **OpenAI** | **No** | Créditos solo presenciales en San Francisco (solo usamos su SDK cliente para llamar a Nebius). |
+- **Web.** El visitante puede explorar el árbol sin registrarse, filtrar por público, buscar historias por título o temática desde la estrella y abrir el lector. El pino muestra hasta 14 esferas por página con títulos visibles. La estrella también permite elegir una historia al azar. Si una categoría está vacía, la interfaz muestra «Próximamente».
+- **Creación.** La web pide una idea, público y temática, con un título opcional. Al enviar el formulario, la web solicita un borrador a FastAPI y guarda la historia en una segunda llamada. Conserva el título que ingresó el usuario y la temática elegida. El agente de ASI:One recibe ideas en español o inglés, pregunta por el público si falta y devuelve las tres escenas con un enlace directo a la esfera. Los mensajes de ayuda y los vacíos se atienden sin generar historias.
+- **Lectura.** La interfaz ofrece español e inglés, detecta el idioma del navegador y recuerda la elección. El lector indica el idioma original y traduce bajo demanda si hay un proveedor configurado. PostgreSQL guarda las traducciones disponibles y la API devuelve los títulos ya traducidos para el árbol.
+- **Ilustraciones y audio.** El lector usa tres paneles de la ilustración incluida en el frontend. Si una escena tiene una imagen remota disponible, la muestra en su lugar. La música ambiente se reproduce desde el navegador.
+- **Despliegue.** La entrega se desplegó con la web en Vercel, dos servicios en Render para la API y el agente, y PostgreSQL en Neon.
 
-## 03. Actores y flujo principal
-- **Narrador / Familia (Web):** Entra al pino compartido, escribe una idea inicial (o elige un tema), pide sugerencias de giro o autocompletado al agente, guarda el cuento y ve encenderse su esfera en el árbol.
-- **Usuario de ASI:One (Fetch.ai):** Encuentra y conversa con el agente `LuxPine` en ASI:One; el agente completa su historia, la guarda en PostgreSQL y le devuelve el link directo a su esfera en el árbol web.
-- **Visitante (Solo lectura):** Explora el árbol compartido, hace clic en las esferas encendidas y reproduce los cuentos con sus escenas 2D animadas.
+La [demo publicada](https://www.youtube.com/watch?v=JlwtatOWNhM) muestra el árbol, la búsqueda de la estrella, las tres escenas, el formulario de creación y el enlace a ASI:One. El [changelog](CHANGELOG.md) conserva la historia de la entrega y las [issues abiertas](https://github.com/benitezmauricio/LuxPine/issues) registran el trabajo pendiente.
 
-## 04. Alcance funcional y prioridades
-P0 = obligatorio para la `v1` y demo base. P1 = solo cuando P0 esté desplegado y probado. Fuera de alcance = prohibido desarrollar en el hackathon.
+## 02. Arquitectura y responsabilidades
 
-| Prioridad | Funcionalidad y criterio mínimo |
-| :--- | :--- |
-| **P0** | Base de datos **PostgreSQL** real con tablas `stories` y `story_scenes` + seed inicial de 3 cuentos navideños para que el árbol no arranque vacío. |
-| **P0** | Backend **FastAPI (Python)** con endpoints REST para listar esferas, ver detalle de un cuento, sugerir giro/autocompletar cuento y guardar cuento nuevo. |
-| **P0** | Motor narrativo conectado a **Groq** con un cliente compatible con OpenAI y respaldo local. Devuelve JSON estructurado con título, 3 escenas cortas, temática, paleta y personaje. |
-| **P0** | Agente **Fetch.ai (`uAgents`)** operativo con el snippet oficial de Merry Shipmas (`X-MS-Ingest-Key`) que procesa mensajes y crea cuentos en la misma base PostgreSQL. |
-| **P0** | Frontend creado en **Lovable** (React + Tailwind) conectado a FastAPI: pino interactivo con esferas encendidas, modal de creación asistida y visor de cuento + escena 2D animada (SVG/Canvas/CSS). |
-| **P0** | Despliegue público sin muro de contraseña (URL viva para `v1`) + README reproducible. |
-| **P1** | Integración de **Shelled AI (Keyless MCP)** en el motor del agente como herramienta auxiliar con degradación elegante si no responde. |
-| **P1** | Modo "Continuar por turnos" (el usuario escribe 1 frase, la IA sugiere 2 giros posibles y el usuario elige antes de cerrar). |
-| **P1** | Narración por voz en el navegador (Web Speech API gratuita del navegador, sin costos de API). |
+| Componente | Implementación |
+| --- | --- |
+| Frontend | React, TypeScript, Vite y Tailwind CSS en [frontend/](frontend/). Consume FastAPI mediante HTTP y JSON. |
+| API | Python, FastAPI y Uvicorn en [backend/app/](backend/app/). Valida, genera y guarda las historias. |
+| Agente | Fetch.ai uAgents y Agentverse Mailbox en [backend/agent.py](backend/agent.py). Usa el Chat Protocol para ASI:One y la misma API que la web. |
+| Motor narrativo | Groq mediante un cliente compatible con OpenAI. El generador local cubre la creación de historias cuando falta configuración o falla el proveedor. Las traducciones nuevas requieren un proveedor. |
+| Persistencia | PostgreSQL con SQLAlchemy y Psycopg. Neon aloja la base del despliegue. En desarrollo se puede usar una instancia local independiente. |
+| Telemetría | Con la credencial de ingesta configurada, el agente registra la interacción con Merry Shipmas usando un identificador derivado con HMAC. |
 
-**Fuera de alcance:** Login/registro complejo con contraseñas, pagos reales, generación de video pesado, modelos locales en GPU, microservicios separados, Docker obligatorio, Kubernetes, Redis o Kafka.
+~~~mermaid
+flowchart LR
+    Web["Visita web"] --> Frontend["React y Vite · Vercel"]
+    Frontend --> API["FastAPI · Render"]
+    Chat["ASI:One"] <--> Mailbox["Agentverse Mailbox"]
+    Mailbox <--> Agent["Agente Fetch.ai · Render"]
+    Agent --> API
+    API --> DB[("PostgreSQL · Neon")]
+    API --> Groq["Groq"]
+    Agent --> Telemetry["Telemetría de Merry Shipmas"]
+~~~
 
-**Guion de demo (60-90 segundos):**
-1. Abrir la URL pública de LuxPine: se ve el pino con las esferas iniciales brillando.
-2. Hacer clic en una esfera existente: se abre el cuento y su escena 2D animada (nieve cayendo, cabaña/reno, paleta nocturna).
-3. Crear un cuento nuevo con una frase corta ("Un zorrito en Jujuy busca la estrella perdida"), presionar *Completar con LuxPine* → Nebius genera las 3 escenas + metadatos 2D → se guarda en PostgreSQL y se enciende una esfera nueva en el pino.
-4. Mostrar el agente de Fetch.ai respondiendo en ASI:One (o log de `MS_INGEST_KEY`) y creando otra esfera que aparece al recargar el pino.
+El frontend accede a las historias por FastAPI. Las credenciales de PostgreSQL y de los proveedores se configuran en el backend. La web reintenta la carga de historias mientras Render arranca y vuelve a verificar la conexión cuando se recupera la red o se regresa a la pestaña.
 
-## 05. Stack tecnológico y responsabilidades
+## 03. Repositorio
 
-| Componente | Decisión para el MVP |
-| :--- | :--- |
-| Frontend | **Lovable** (React, TypeScript, Vite, Tailwind CSS). Renderiza el pino, el formulario y las escenas 2D animadas (SVG/CSS/Canvas). |
-| Backend API | **Python 3.11+ + FastAPI + Uvicorn**. Concentra toda la lógica de negocio, validaciones y llamadas a IA. |
-| Agente Fetch.ai | **Python (`uAgents`)**. Corre el agente autónomo conectado a Agentverse / ASI:One con el snippet `MS_INGEST_KEY`. |
-| IA Generativa | **Nebius Token Factory** (vía librería oficial `openai` apuntando a `https://api.studio.nebius.com/v1/`). |
-| Herramientas MCP | **Shelled AI** (Keyless MCPs en `shelled.ai/merry-shipmas`). |
-| Persistencia | **PostgreSQL** (alojado gratis en Supabase o Neon, o local) + **SQLAlchemy 2.0** (o `psycopg`) en Python. |
-| Despliegue | Frontend en **Lovable / Vercel**; Backend + Agente en **Render o Railway** (capa gratuita). |
+| Ruta | Responsabilidad |
+| --- | --- |
+| [frontend/src/](frontend/src/) | Escena, directorio de la estrella, lector, formulario, idioma y cliente de la API. |
+| [backend/app/main.py](backend/app/main.py) | Endpoints REST, CORS, healthcheck y arranque del esquema. |
+| [backend/app/schemas.py](backend/app/schemas.py) y [models.py](backend/app/models.py) | Contratos de la API y modelos de PostgreSQL. |
+| [backend/app/story_engine.py](backend/app/story_engine.py) y [image_engine.py](backend/app/image_engine.py) | Generación y traducción de historias e integración opcional con un proveedor de imágenes. |
+| [backend/app/migrate.py](backend/app/migrate.py) y [seed.py](backend/app/seed.py) | Inicialización idempotente del esquema y carga opcional de tres historias de ejemplo. |
+| [backend/agent.py](backend/agent.py) y [backend/tests/](backend/tests/) | Agente de ASI:One y pruebas automatizadas del backend. |
+| [README.md](README.md) y [README.es.md](README.es.md) | Uso, instalación local, diagramas de datos y despliegue. |
 
-**Regla de arquitectura:** Lovable jamás accede directamente a PostgreSQL ni guarda claves de Nebius o `MS_INGEST_KEY`. Toda escritura y llamada a IA pasa por FastAPI.
+## 04. Contrato de datos
 
-### Arquitectura de componentes
-```text
-   Usuario Web (Familia)              Usuario en ASI:One
-            |                                 |
-   Frontend (Lovable / React)         Agente Fetch.ai (uAgents)
-            | REST / JSON                     | (incluye X-MS-Ingest-Key)
-            +---------------+-----------------+
-                            |
-                  Backend FastAPI (Python)
-                 /          |            \
-        PostgreSQL     Nebius Token     Shelled AI
-     (Supabase/Neon)     Factory       (Keyless MCP)
-```
+| Tabla | Campos y restricciones |
+| --- | --- |
+| `stories` | `id` UUID, `title`, `author_name`, `prompt_seed`, `source` (`WEB` o `ASI_ONE`), `language` (`es` o `en`), `audience` (`kids` o `adults`), `translations` JSONB, `ornament_color`, `tree_slot` positivo y único, `theme`, `palette`, `character` y `created_at` con zona horaria. |
+| `story_scenes` | `id` UUID, `story_id` con borrado en cascada, `scene_order` de 1 a 3 y único por historia, `narrative_text`, `visual_cue`, `image_prompt` e `image_url`. |
 
-## 06. Repositorio y estructura de carpetas
-Repositorio público único en el perfil personal de GitHub (`LuxPine`, licencia **MIT**).
+La API exige tres escenas por historia. La temática se normaliza a un máximo de tres palabras y 28 caracteres. La API asigna la primera posición libre del árbol dentro de la transacción de creación. Las traducciones se guardan por idioma y las ilustraciones remotas se referencian por URL.
 
-```text
-LuxPine/
-├── frontend/                 # Código React generado/sincronizado desde Lovable
-│   ├── src/
-│   └── package.json
-├── backend/                  # Monolito modular en Python
-│   ├── app/
-│   │   ├── main.py           # Servidor FastAPI, rutas REST y CORS
-│   │   ├── config.py         # Carga de variables .env con pydantic-settings
-│   │   ├── database.py       # Conexión SQLAlchemy a PostgreSQL
-│   │   ├── models.py         # Tablas ORM: Story, StoryScene
-│   │   ├── schemas.py        # DTOs Pydantic (request/response)
-│   │   ├── story_engine.py   # Cliente Nebius Token Factory + fallback seguro
-│   │   ├── shelled_mcp.py    # Integración con MCP sin llave de Shelled AI
-│   │   └── seed.py           # Script idempotente para cargar 3 cuentos demo
-│   ├── agent.py              # Agente Fetch.ai (uAgents) + snippet MS_INGEST_KEY
-│   └── requirements.txt
-├── SPEC.md                   # Esta especificación
-├── AGENTS.md                 # Reglas cortas persistentes para Codex
-├── .env.example              # Plantilla sin secretos
-├── .gitignore                # Ignora .env, venv/, __pycache__/, node_modules/
-└── README.md
-```
+La inicialización del esquema crea las tablas si faltan, agrega columnas introducidas después del MVP, retira `weather` y `mood` de esquemas anteriores y completa los valores de público nulos con `kids`. El seed se ejecuta por separado y conserva las filas que ya existen.
 
-## 07. Contrato de datos (PostgreSQL)
-Usar `UUID` como clave primaria y `TIMESTAMPTZ` en UTC.
+## 05. Contrato REST
 
-| Tabla | Columnas clave |
-| :--- | :--- |
-| `stories` | `id (UUID PK)`, `title (VARCHAR)`, `author_name (VARCHAR)`, `prompt_seed (TEXT)`, `source (VARCHAR: 'WEB' \| 'ASI_ONE')`, `language (VARCHAR)`, `audience (VARCHAR)`, `translations (JSONB)`, `ornament_color (VARCHAR)`, `tree_slot (INT)`, `theme (VARCHAR)`, `palette (VARCHAR[])`, `character (VARCHAR)`, `created_at (TIMESTAMPTZ)` |
-| `story_scenes` | `id (UUID PK)`, `story_id (UUID FK -> stories.id ON DELETE CASCADE)`, `scene_order (INT: 1..3)`, `narrative_text (TEXT)`, `visual_cue (VARCHAR)`, `image_prompt (TEXT)`, `image_url (TEXT)` |
+La API local corre en el puerto `8000` por defecto. CORS permite `http://localhost:5173` y los orígenes adicionales establecidos en `ALLOWED_ORIGINS`.
 
-## 08. Contrato REST (`/api/v1`)
-Puerto local del backend: `8000`. CORS configurado para el origen de Lovable y `http://localhost:5173`.
+| Método y ruta | Comportamiento |
+| --- | --- |
+| `GET /api/v1/health` | Comprueba que PostgreSQL permita consultar las tablas de historias y escenas. Devuelve `503` cuando no están disponibles. |
+| `GET /api/v1/stories` | Lista las esferas ordenadas por `tree_slot`, con público y títulos traducidos ya guardados. |
+| `GET /api/v1/stories/{story_id}` | Devuelve el relato con sus tres escenas, idioma original, traducciones disponibles y metadatos visuales. |
+| `POST /api/v1/stories/suggest` | Acepta `idea` de hasta 1200 caracteres y `mode` (`twist` o `complete`), con idioma, público, tono y sugerencias opcionales de título o temática. Devuelve un borrador y el modo de generación. |
+| `POST /api/v1/stories` | Valida y guarda la historia con sus tres escenas. Devuelve `201 Created`. |
+| `POST /api/v1/stories/{story_id}/translations` | Acepta `language` (`es` o `en`). Devuelve el original cuando coincide el idioma, reutiliza una traducción guardada o genera y guarda una nueva. |
 
-| Método y ruta | Descripción |
-| :--- | :--- |
-| `GET /api/v1/health` | Verifica estado del servidor y conexión a PostgreSQL (sin exponer secretos). |
-| `GET /api/v1/stories` | Devuelve lista de esferas/cuentos para pintar el árbol (`id`, `title`, `author_name`, `ornament_color`, `tree_slot`, `source`). |
-| `GET /api/v1/stories/{id}` | Devuelve el cuento completo con sus 3 escenas ordenadas y metadatos para la animación 2D. |
-| `POST /api/v1/stories/suggest` | Recibe `{ "idea": "...", "mode": "twist" \| "complete" }`. Llama a Nebius y devuelve borrador estructurado sin guardar todavía. |
-| `POST /api/v1/stories` | Guarda el cuento confirmado en PostgreSQL, asigna el siguiente `tree_slot` libre y devuelve el objeto creado (`201 Created`). |
+## 06. Configuración y operación
 
-## 09. Integración de Sponsors
-1. **Fetch.ai (`backend/agent.py`):**
-   - Implementar agente con `uagents` y protocolo de chat compatible con ASI:One.
-   - Integrar el **snippet oficial de Merry Shipmas** que envía el header `X-MS-Ingest-Key` usando `os.getenv("MS_INGEST_KEY")` (nunca hardcodeado).
-   - `[PENDIENTE: Pegar aquí el snippet copiado del panel de LuxPine]`
-2. **Nebius Token Factory (`backend/app/story_engine.py`):**
-   - Usar el cliente oficial `openai.OpenAI(base_url="https://api.studio.nebius.com/v1/", api_key=...)`.
-   - Exigir JSON válido con `title`, `ornament_color`, `theme`, `palette`, `character` y un arreglo `scenes` de 3 objetos. Las historias nuevas guardan una temática de hasta 3 palabras y 28 caracteres.
-   - Incluir un modo *fallback* claro si `NEBIUS_API_KEY` está vacía en desarrollo local, etiquetado explícitamente como modo demo.
-3. **Shelled AI (`backend/app/shelled_mcp.py`):**
-   - Conectar al menos un MCP sin llave disponible en `shelled.ai/merry-shipmas` para enriquecer las sugerencias del agente sin requerir saldo de créditos.
+- **API.** `DATABASE_URL` define la base de PostgreSQL. `LLM_API_KEY`, `LLM_BASE_URL` y `LLM_MODEL` configuran Groq. `IMAGE_PROVIDER`, `IMAGE_BASE_URL`, `IMAGE_MODEL` e `IMAGE_API_KEY` configuran el adaptador opcional de imágenes.
+- **Agente.** `AGENTVERSE_API_KEY` permite registrar el Mailbox. `LUXPINE_AGENT_SEED` conserva una dirección estable. `LUXPINE_API_URL` apunta a FastAPI y `LUXPINE_PUBLIC_URL` construye el enlace al cuento. `MS_INGEST_KEY` habilita la telemetría. El agente en Render usa `PORT` para su healthcheck HTTP.
+- **Frontend.** `VITE_API_URL` apunta a FastAPI. `VITE_ASI_ONE_URL` permite personalizar el enlace a ASI:One. Para desarrollo y despliegue, seguí el [README en español](README.es.md).
 
-## 10. Reglas para Codex (`AGENTS.md`)
-- Leer `SPEC.md` antes de crear o modificar archivos.
-- Trabajar en cambios pequeños y verificables; ejecutar `pytest` o probar endpoints con `curl`/FastAPI `/docs` antes de dar una tarea por terminada.
-- No afirmar que una prueba o despliegue pasó si no se ejecutó realmente.
-- Nunca leer, imprimir ni commitear el archivo `.env` real ni claves privadas.
-- No instalar herramientas globales ni cambiar el stack acordado sin aprobación explícita.
+## 07. Verificación
 
-## 11. Variables de entorno y seguridad
-
-| Variable | Ubicación | Uso |
-| :--- | :--- | :--- |
-| `DATABASE_URL` | Backend `.env` | Cadena de conexión PostgreSQL (`postgresql://...`) |
-| `MS_INGEST_KEY` | Backend `.env` | Clave secreta de Merry Shipmas para el snippet de Fetch.ai |
-| `NEBIUS_API_KEY` | Backend `.env` | Clave de Nebius Token Factory |
-| `NEBIUS_MODEL` | Backend `.env` | Modelo elegido en Nebius (ej. `meta-llama/Meta-Llama-3.1-8B-Instruct`) |
-| `AGENTVERSE_API_KEY` | Backend `.env` | Clave para registrar el agente en Agentverse (opcional en local) |
-| `ALLOWED_ORIGINS` | Backend `.env` | URL de Lovable / Vercel y localhost para CORS |
-| `VITE_API_URL` | Frontend | URL pública del backend FastAPI (nunca secretos) |
-
-## 12. Pruebas de aceptación (Definición de Terminado)
-- **Backend + DB:** `/api/v1/health` responde `200 OK` con PostgreSQL conectado; `seed.py` carga 3 cuentos sin duplicarlos al re-ejecutarse.
-- **IA:** `POST /api/v1/stories/suggest` devuelve JSON válido con 3 escenas y metadatos visuales 2D.
-- **Fetch.ai:** `agent.py` arranca sin errores, procesa un mensaje de prueba y dispara la telemetría con `X-MS-Ingest-Key`.
-- **Frontend (Lovable):** Muestra el árbol, renderiza las esferas desde FastAPI, permite crear un cuento nuevo y reproduce la animación 2D al abrir cualquier esfera.
-- **Entrega:** Link público vivo cargado en `app.merryshipmas.com` como `v1` para iniciar el feedback 2/2/1.
+- **Frontend:** `npm --prefix frontend run build` valida TypeScript y genera el build de Vite. En una prueba manual, comprobar que el árbol carga, que la estrella filtra y que cada esfera abre la historia correspondiente.
+- **Backend:** `python -m unittest discover -s backend/tests` verifica generación, normalización de relatos, agente y arranque del esquema con dependencias simuladas. Para una prueba de integración, usar una base PostgreSQL local y verificar el healthcheck y el listado.
+- **ASI:One:** verificar que el agente responde en el idioma del usuario y devuelve las tres escenas y el enlace directo. Comprobar la telemetría solo en un entorno con la configuración del hackathon.
+- **Cambios y pruebas:** seguir las reglas de [AGENTS.md](AGENTS.md) y registrar los cambios publicados en [CHANGELOG.md](CHANGELOG.md).
