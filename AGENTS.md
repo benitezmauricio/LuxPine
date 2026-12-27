@@ -2,7 +2,7 @@
 
 ## Contexto y Arquitectura
 - Leer `SPEC.md` antes de crear, modificar o eliminar archivos.
-- Mantener la arquitectura monolítica modular en `backend/` (Python + FastAPI + uAgents + PostgreSQL) y `frontend/` (Lovable React).
+- Mantener la arquitectura monolítica modular en `backend/` (Python + FastAPI + uAgents + PostgreSQL) y `frontend/` (React, TypeScript, Vite y Tailwind CSS).
 - El frontend nunca accede directo a PostgreSQL ni guarda secretos; toda escritura e integración de IA pasa por FastAPI.
 
 ## Git, Ramas y Conventional Commits
